@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patter: a tap delay that rains melodies</title>
+<meta name="description" content="Patter is a free tap delay plugin for Mac and Windows (CLAP, VST3, AU). Every echo has its own pitch, so one note comes back as a tune. Themed around rain.">
+<meta property="og:title" content="Patter: a tap delay that rains melodies">
+<meta property="og:description" content="A free tap delay for Mac and Windows. Up to 32 echoes, each with its own pitch, filter and place around your head.">
+<meta property="og:image" content="https://dans314.github.io/patter/images/window.jpg">
+<meta property="og:url" content="https://dans314.github.io/patter/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 24'%3E%3Cpath d='M9 1C9 1 1 11 1 16a8 8 0 0 0 16 0C17 11 9 1 9 1z' fill='%233f86c2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,600..700&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --mist: #eef4f7;       /* the window's card colour */
+    --sky: #d9e6ec;        /* Patter's Rain skin */
+    --pane: #c4d5de;
+    --ink: #1d3545;        /* the skin's text */
+    --slate: #557083;
+    --drop: #3f86c2;       /* the drops */
+    --pool: #3f6f94;
+    --storm: #16232e;      /* a night storm */
+    --amber: #d9892b;      /* the selected note */
+    --display: "Instrument Sans", system-ui, sans-serif;
+    --sans: "Atkinson Hyperlegible", system-ui, sans-serif;
+    --measure: 64ch;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--mist); color: var(--ink); font: 18px/1.6 var(--sans); }
+  img { max-width: 100%; height: auto; display: block; }
+  a { color: var(--pool); text-underline-offset: 3px; }
+  a:focus-visible, .dl:focus-visible { outline: 3px solid var(--drop); outline-offset: 3px; border-radius: 4px; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px; }
+  h1, h2, h3, .mark, figcaption b { font-family: var(--display); font-style: italic; font-weight: 700; letter-spacing: -0.01em; }
+
+  nav { display: flex; justify-content: space-between; align-items: center; padding: 22px 0; position: relative; z-index: 1; }
+  nav .mark { font-size: 26px; color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; gap: 8px; }
+  nav ul { display: flex; gap: 26px; list-style: none; margin: 0; padding: 0; font-size: 16px; }
+  nav ul a { color: var(--ink); text-decoration: none; }
+  nav ul a:hover { text-decoration: underline; }
+
+  /* hero: rain on the glass behind, and the name echoing as it falls (rain only goes down) */
+  .top { position: relative; background: linear-gradient(180deg, var(--sky), var(--mist)); overflow: hidden; }
+  #rain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .hero { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; padding: 30px 0 80px; }
+  .echoes { position: relative; font-size: clamp(64px, 9vw, 124px); line-height: 0.95; margin: 0 0 28px; padding-bottom: 1.5em; color: var(--ink); }
+  .echoes span { display: block; }
+  .echoes span[aria-hidden] { position: absolute; left: 0; top: 0; pointer-events: none; color: var(--drop); }
+  .echoes .e1 { transform: translate(0.08em, 0.5em); opacity: 0.5; }
+  .echoes .e2 { transform: translate(0.16em, 1em); opacity: 0.26; }
+  .echoes .e3 { transform: translate(0.24em, 1.5em); opacity: 0.11; }
+  @media (prefers-reduced-motion: no-preference) {
+    .echoes span[aria-hidden] { animation: fall 0.8s cubic-bezier(.5, 0, .75, 0) both; }
+    .echoes .e1 { animation-delay: 0.3s; }
+    .echoes .e2 { animation-delay: 0.6s; }
+    .echoes .e3 { animation-delay: 0.9s; }
+    @keyframes fall { from { opacity: 0; margin-top: -0.5em; } }
+  }
+  .lede { font-size: 22px; line-height: 1.45; max-width: 30ch; margin: 0 0 30px; }
+  .downloads { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px; }
+  .dl { display: inline-flex; flex-direction: column; padding: 14px 22px; background: var(--ink); color: var(--mist); text-decoration: none; border-radius: 8px; min-width: 200px; }
+  .dl strong { font-size: 19px; }
+  .dl small { font-size: 14px; opacity: 0.8; }
+  .dl.alt { background: var(--pool); }
+  .dl:hover { filter: brightness(1.18); }
+  .fine { font-size: 15px; color: var(--slate); margin: 0; }
+  .shot { border-radius: 12px; box-shadow: 0 34px 70px -30px rgba(29, 53, 69, 0.6); }
+
+  /* the rain: a night storm */
+  .rain { background: var(--storm); color: #e3edf3; padding: 84px 0; position: relative; overflow: hidden; }
+  .rain .wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; position: relative; }
+  .rain h2 { font-size: 46px; line-height: 1.1; margin: 0; color: #8fc3ec; }
+  .rain p { max-width: var(--measure); margin: 0 0 18px; }
+  .rain dl { margin: 26px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 12px 24px; max-width: var(--measure); }
+  .rain dt { font-family: var(--display); font-style: italic; font-weight: 700; color: #8fc3ec; }
+  .rain dd { margin: 0; }
+  .rain .coda { font: italic 600 23px/1.4 var(--display); margin-top: 30px; color: #fff; }
+
+  section h2 { font-size: 42px; line-height: 1.15; margin: 0 0 14px; }
+  .intro { max-width: var(--measure); margin: 0 0 40px; }
+
+  .features { padding: 90px 0 40px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px 40px; }
+  figure { margin: 0; }
+  figure img { border-radius: 8px; border: 1px solid var(--pane); }
+  figcaption { margin-top: 14px; max-width: 52ch; }
+  figcaption b { font-size: 22px; display: block; margin-bottom: 2px; }
+  .more { columns: 2; column-gap: 40px; max-width: 980px; margin: 64px 0 0; padding: 0; list-style: none; }
+  .more li { break-inside: avoid; margin-bottom: 16px; padding-left: 18px; border-left: 3px solid var(--drop); }
+
+  .start { background: var(--sky); padding: 84px 0; margin-top: 60px; }
+  .steps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1fr); gap: 36px; margin: 34px 0 0; padding: 0; list-style: none; counter-reset: s; }
+  .steps li { counter-increment: s; min-width: 0; }
+  .steps li::before { content: counter(s); display: block; font: italic 700 56px/1 var(--display); color: var(--drop); margin-bottom: 10px; }
+  .steps h3 { font-size: 23px; margin: 0 0 6px; }
+  .steps p { margin: 0 0 10px; }
+  code { font-size: 0.86em; background: rgba(255, 255, 255, 0.65); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+  pre { margin: 8px 0 10px; background: var(--ink); color: #e3edf3; border-radius: 8px; padding: 12px 14px; font-size: 12px; line-height: 1.5; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: inherit; }
+  .docs { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 44px; }
+  .docs a { padding: 12px 18px; border: 2px solid var(--ink); border-radius: 8px; color: var(--ink); text-decoration: none; font-weight: 700; }
+  .docs a:hover { background: var(--ink); color: var(--mist); }
+
+  footer { padding: 46px 0 60px; font-size: 15px; color: var(--slate); }
+  footer p { max-width: 80ch; margin: 0 0 8px; }
+
+  @media (max-width: 860px) {
+    .hero, .rain .wrap { grid-template-columns: 1fr; }
+    .grid, .steps { grid-template-columns: 1fr; }
+    .more { columns: 1; }
+    nav ul { gap: 18px; font-size: 15px; }
+    nav ul a { white-space: nowrap; }
+    nav ul li.opt { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="top">
+  <canvas id="rain" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <nav aria-label="Main">
+      <a class="mark" href="#"><svg width="18" height="24" viewBox="0 0 18 24" aria-hidden="true"><path d="M9 1C9 1 1 11 1 16a8 8 0 0 0 16 0C17 11 9 1 9 1z" fill="#3f86c2"/><path d="M5 16a4 4 0 0 0 4 4" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></svg>Patter</a>
+      <ul>
+        <li><a href="#download">Download</a></li>
+        <li class="opt"><a href="#rain-names">The rain</a></li>
+        <li class="opt"><a href="#features">Features</a></li>
+        <li class="opt"><a href="https://github.com/dans314/patter/blob/main/docs/QUICKSTART.md">Quick start</a></li>
+        <li><a href="https://github.com/dans314/patter">Source</a></li>
+      </ul>
+    </nav>
+
+    <header class="hero" id="download">
+      <div>
+        <h1 class="echoes">
+          <span>Patter</span>
+          <span class="e1" aria-hidden="true">Patter</span>
+          <span class="e2" aria-hidden="true">Patter</span>
+          <span class="e3" aria-hidden="true">Patter</span>
+        </h1>
+        <p class="lede">A tap delay that rains melodies. Every echo has its own pitch, so one note comes back as a tune.</p>
+        <div class="downloads">
+          <a class="dl" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-mac.zip">
+            <strong>Download for Mac</strong><small>macOS 11+, CLAP, VST3 and AU</small></a>
+          <a class="dl alt" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-windows.zip">
+            <strong>Download for Windows</strong><small>Windows 10 and 11, CLAP and VST3</small></a>
+        </div>
+        <p class="fine">Free and open source (GPL v3). Version 0.4.8 is a test build, so please tell us what you hear.</p>
+      </div>
+      <img class="shot" src="images/window.jpg" width="1280" height="940" alt="Patter's window with the preset Dorian Steps: eight drops climbing a D Dorian scale, the Echoes, Pitch and Tap cards, the Filter row and the Character page">
+    </header>
+  </div>
+</div>
+
+<section class="rain" id="rain-names">
+  <div class="wrap">
+    <h2>The rain</h2>
+    <div>
+      <p>Patter hears a delay as rain on a roof. Each echo is a drop: where it lands on the grid is when you hear it, and how high it sits is its note. Everything in Patter is named for the weather.</p>
+      <dl>
+        <dt>Drops</dt><dd>Up to 32 taps on a grid, each with its own pitch, level, filter, length, chance and place.</dd>
+        <dt>Chance of</dt><dd>Sleet, Ice, Hail and Snow: four versions of every preset's pattern. Like a forecast, Chance % decides how often it comes true on each pass.</dd>
+        <dt>Weather</dt><dd>One knob, from a clear sky to a hurricane. It moves the settings you choose, each by its own amount.</dd>
+        <dt>Droplet</dt><dd>Drops sliding down a window, one for each tap, gently pulling its pitch, time, pan or tone.</dd>
+        <dt>Freeze</dt><dd>Holds the rain in mid-air and loops it, while the taps keep playing it.</dd>
+        <dt>Space</dt><dd>An umbrella over your head: put each drop in front, behind, above or below you.</dd>
+      </dl>
+      <p class="coda">Every echo is a drop. Patter lets them land in tune.</p>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="wrap">
+    <h2>What's inside</h2>
+    <p class="intro">A pattern of taps instead of one delay time, with three ways to pitch them: Crisp (like a sampler, so attacks stay sharp), Smooth (keeps a voice's character) and Spectral (pulls every partial onto your scale). It starts from the 4ms Tapographic Delay's patterns and Gullay's Juba rhythms, and adds pages that keep the rain moving.</p>
+    <div class="grid">
+      <figure><img src="images/piano-roll.jpg" width="1280" height="940" loading="lazy" alt="The Piano roll page with the pattern's notes as blocks">
+        <figcaption><b>Play the tune in</b>Draw notes in the piano roll, click drops onto the grid, tap the rhythm with TAP, or play it on your keyboard with MIDI Rec. Notes snap to your key and scale.</figcaption></figure>
+      <figure><img src="images/space.jpg" width="1280" height="940" loading="lazy" alt="The Space page in a dark skin, with drops placed around a head seen from above and from the side">
+        <figcaption><b>Space</b>Drag each drop around your head: front, back, above or below, near or far. Set it to orbit, swing, rise or come closer. Best on headphones.</figcaption></figure>
+      <figure><img src="images/weather.jpg" width="1280" height="940" loading="lazy" alt="The Weather page with the knob turned toward a storm and the settings it moves">
+        <figcaption><b>Weather</b>Turn one knob from Clear to Storm and the echoes get longer, rougher, wider and darker, each by the depth you set. Drift lets the weather wander by itself.</figcaption></figure>
+      <figure><img src="images/droplet.jpg" width="1280" height="940" loading="lazy" alt="The Droplet page in a dark skin with seven panes of falling drops">
+        <figcaption><b>Droplet</b>Seven slow movements whose rates never line up, one set per tap. Send each one to pitch, time, pan, level or tone, in either or both directions.</figcaption></figure>
+      <figure><img src="images/resonator.jpg" width="1280" height="940" loading="lazy" alt="The Resonator page with a string ringing and its decay drawn">
+        <figcaption><b>Resonator</b>Rings every echo at its own note, as a string, a set of modes or a comb, the way Gullay's Hymn rings the notes of your key.</figcaption></figure>
+      <figure><img src="images/presets.jpg" width="1280" height="940" loading="lazy" alt="The preset menu open, listing the simple delays and the feature presets">
+        <figcaption><b>49 presets</b>Five plain delays, twelve that each show one idea, and 32 patterns: Patter's own, the Tapographic Delay's and Juba's. Try Rain on the Pane or Around Your Head.</figcaption></figure>
+    </div>
+    <ul class="more">
+      <li><b>A filter on every drop.</b> Every Surge filter model plus Z-Plane, on each tap, on the input or in the repeats.</li>
+      <li><b>Character.</b> Clarity (clean, 16-bit or 12-bit), Grit, CHOW Tape and seven drives.</li>
+      <li><b>Modulate anything.</b> Three drawable LFOs and 16 routes. Right-click any knob to modulate it or to MIDI Learn it.</li>
+      <li><b>Follower and Duck.</b> Listens to the input or a sidechain, and can duck the echoes under it.</li>
+      <li><b>Snapshots.</b> Eight whole sounds and a step sequencer that follows your DAW.</li>
+      <li><b>Ratchets and chance.</b> Rolls of 2 to 8 inside a step, and conditions like 1:2 or First.</li>
+      <li><b>Undo everywhere.</b> Cmd/Ctrl+Z, 64 steps.</li>
+      <li><b>Six skins</b>, each in light and dark: Rain, Moss, Thunder, Dusk, Sea Glass and Petrichor.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="start" id="start">
+  <div class="wrap">
+    <h2>Get started</h2>
+    <ol class="steps">
+      <li><h3>Download</h3><p>Pick <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-mac.zip">Mac</a> or <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-windows.zip">Windows</a> and unzip it.</p></li>
+      <li><h3>Install</h3><p>Mac: open Terminal and paste this. It copies the plugins into place and lets macOS load them:</p>
+<pre><code>cd ~/Downloads/Patter-v0.4.8-mac &amp;&amp; \
+mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} &amp;&amp; \
+cp -R Patter.clap ~/Library/Audio/Plug-Ins/CLAP/ &amp;&amp; \
+cp -R Patter.vst3 ~/Library/Audio/Plug-Ins/VST3/ &amp;&amp; \
+cp -R Patter.component ~/Library/Audio/Plug-Ins/Components/ &amp;&amp; \
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Patter.clap \
+  ~/Library/Audio/Plug-Ins/VST3/Patter.vst3 \
+  ~/Library/Audio/Plug-Ins/Components/Patter.component</code></pre>
+        <p>Windows: copy <code>Patter.clap</code> into <code>C:\Program Files\Common Files\CLAP</code> and the <code>Patter.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>.</p></li>
+      <li><h3>Play</h3><p>Rescan plug-ins in your DAW, add Patter to a synth or vocal, and play one short note. The footer should read v0.4.8.</p></li>
+    </ol>
+    <div class="docs">
+      <a href="https://github.com/dans314/patter/blob/main/docs/QUICKSTART.md">Read the quick start</a>
+      <a href="https://github.com/dans314/patter">See the source on GitHub</a>
+      <a href="https://dans314.github.io/gullay/">Patter's sibling: Gullay</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>Patter is free software under the GNU GPL v3. It builds on Gullay and Three's Company, Signalsmith Stretch, the Surge Synth Team's sst-filters, the CHOW Tape Model, and the patterns of 4ms Company's Tapographic Delay. See the <a href="https://github.com/dans314/patter/blob/main/NOTICES.md">full credits</a>.</p>
+    <p>Feedback: open an issue on <a href="https://github.com/dans314/patter/issues">GitHub</a> with the preset, your DAW, and what you heard.</p>
+  </div>
+</footer>
+
+<script>
+// rain on the glass behind the hero: thin streaks falling (never up); still for anyone who asks for less motion
+(function () {
+  var cv = document.getElementById('rain'); if (!cv || !cv.getContext) return;
+  var g = cv.getContext('2d'), drops = [], W = 0, H = 0, still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size() {
+    var r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.width = Math.round(r.width * d); H = cv.height = Math.round(r.height * d); g.setTransform(1, 0, 0, 1, 0, 0);
+    var n = Math.round(W * H / 26000); drops = [];
+    for (var i = 0; i < n; i++) drops.push({ x: Math.random() * W, y: Math.random() * H, v: 6 + Math.random() * 10, l: 10 + Math.random() * 22, a: 0.08 + Math.random() * 0.16 });
+  }
+  function paint() {
+    g.clearRect(0, 0, W, H); g.lineWidth = Math.max(1, W / 1400); g.lineCap = 'round';
+    for (var i = 0; i < drops.length; i++) { var p = drops[i];
+      g.strokeStyle = 'rgba(63,134,194,' + p.a + ')'; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.l * 0.06, p.y + p.l); g.stroke();
+      if (!still) { p.y += p.v; p.x += p.v * 0.06; if (p.y > H) { p.y = -p.l; p.x = Math.random() * W; } } }
+    if (!still) requestAnimationFrame(paint);
+  }
+  size(); paint(); window.addEventListener('resize', function () { size(); if (still) paint(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+build/
+build-cmake/
+*.o
+._*
+.DS_Store
+soundtest/*.wav
+# kept on your Mac, not in git: old builds and update drops (big), mockups
+_backups/
+_update/
+*.tgz
+*mockup*.html
+*-screens.html

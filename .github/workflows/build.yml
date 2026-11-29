@@ -1,0 +1,75 @@
+# Builds Patter for Windows (CLAP + VST3, 64-bit) and runs its tests there.
+# Runs on pushes to main and windows-build, and by hand from the Actions tab.
+# The zip is under the run's "Artifacts" (sign in to GitHub to download it). A run started by hand from the
+# Actions tab also puts the zip in downloads/, where the website's Download for Windows button points.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Get the WebView2 SDK
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2 -OutFile webview2.zip
+          Expand-Archive webview2.zip -DestinationPath webview2
+      - name: Configure
+        run: cmake -B build -A x64 -T ClangCL -DWEBVIEW2_DIR="${{ github.workspace }}/webview2" -DPT_TESTS=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: List what was built
+        shell: bash
+        run: find build -iname "*.clap" -o -iname "*.vst3" -o -iname "pt_*.exe" | grep -v _deps | head -20
+      - name: Engine tests (on Windows)
+        shell: bash
+        run: |
+          exe=$(find build -iname "pt_engine_tests.exe" | head -1)
+          "$exe" | tee engine-test.txt
+          ! grep -q "^FAIL" engine-test.txt
+      - name: Host test (the CLAP, on Windows)
+        shell: bash
+        run: |
+          clap=$(find build -iname "Patter.clap" -type f | grep -v _deps | head -1)
+          exe=$(find build -iname "pt_host_test.exe" | head -1)
+          echo "testing $clap"
+          "$exe" "$clap" | tee host-test.txt
+          ! grep -q "^FAIL" host-test.txt
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          $clap = Get-ChildItem -Recurse build -Filter "Patter.clap" | Where-Object { -not $_.PSIsContainer -and $_.FullName -notmatch '_deps' } | Select-Object -First 1
+          $vst3 = Get-ChildItem -Recurse build -Filter "Patter.vst3" | Where-Object { $_.PSIsContainer -and $_.FullName -notmatch '_deps' } | Select-Object -First 1
+          Copy-Item $clap.FullName pkg/
+          Copy-Item -Recurse $vst3.FullName pkg/
+          Copy-Item docs/INSTALL-Windows.txt "pkg/READ ME FIRST - Install on Windows.txt"
+          Copy-Item docs/QUICKSTART.md "pkg/Quick start.md"
+          Copy-Item LICENSE pkg/LICENSE.txt
+          Copy-Item NOTICES.md pkg/
+          Copy-Item host-test.txt pkg/
+          Compress-Archive -Path pkg/* -DestinationPath "Patter-v0.4.8-windows.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Patter-v0.4.8-windows
+          path: Patter-v0.4.8-windows.zip
+      - name: Put the zip in downloads/ (runs started by hand only)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          git config user.name "patter-ci"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p downloads
+          cp Patter-v0.4.8-windows.zip downloads/
+          git add downloads/Patter-v0.4.8-windows.zip
+          git commit -m "Windows download from build ${{ github.run_number }} [skip ci]" || exit 0
+          git pull --rebase origin ${{ github.ref_name }}
+          git push origin HEAD:${{ github.ref_name }}
