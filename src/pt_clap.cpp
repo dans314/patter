@@ -1658,7 +1658,14 @@ bool stateLoad(const clap_plugin_t *p, const clap_istream_t *stream)
         if (s.size() > (1u << 21))
             return false;
     }
-    return loadStateText(self(p), s);
+    auto *pl = self(p);
+    if (!loadStateText(pl, s))
+        return false;
+    // v0.4.9: the host re-reads every value. Without this a VST3 host (through clap-wrapper) kept showing the values from
+    // before the load, and sent them back on the next automation or parameter-list touch, undoing the project's settings.
+    if (pl->hostParams && pl->hostParams->rescan)
+        pl->hostParams->rescan(pl->host, CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT);
+    return true;
 }
 const clap_plugin_state_t extState = {stateSave, stateLoad};
 
