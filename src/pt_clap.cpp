@@ -435,6 +435,14 @@ const std::unordered_map<clap_id, int> &paramIndex()
     return m;
 }
 bool isStepped(Kind k) { return k == kToggle || k == kInt || k == kEnum || k == kNote; }
+// v0.4.9: a value as stored: in range, and a whole step for a stepped setting. clap-wrapper turns a VST3 host's value for
+// a stepped setting into, say, 5.5 (unrounded) but reports 5.5 back to the host as 5 (floor); Patter played and showed 6
+// (it rounds), so after a reload the host showed, and sent back, the step below. Stored whole, all three agree.
+inline double storedValue(const ParamDef &d, double v)
+{
+    v = std::clamp(v, d.min, d.max);
+    return isStepped(d.kind) ? std::round(v) : v;
+}
 // the parameters a tap can lock, in LockId order
 static const clap_id lockParam[numLocks] = {idTranspose, idDepth, idDriveAmt, idBits, idGritRate, idGritMix, idFCutoff, idFReso, idFMorph, idFSend, idFMix, idSway};
 bool isLog(Kind k) { return k == kHz || k == kRate || k == kMs; }
@@ -953,7 +961,7 @@ struct Plugin
         if (i < 0)
             return;
         const auto &d = paramDefs()[(size_t)i];
-        v = std::clamp(v, d.min, d.max);
+        v = storedValue(d, v);
         value[(size_t)i].store((float)v, std::memory_order_relaxed);
         dirty.store(true, std::memory_order_relaxed);
         if (toHost)
@@ -1262,7 +1270,7 @@ struct Plugin
             if (i < 0)
                 return;
             const auto &d = paramDefs()[(size_t)i];
-            value[(size_t)i].store((float)std::clamp(e->value, d.min, d.max), std::memory_order_relaxed);
+            value[(size_t)i].store((float)storedValue(d, e->value), std::memory_order_relaxed);
             if (snapOvOn && snapCur >= 0)
                 snapHold(i);
             dirty.store(true, std::memory_order_relaxed);
@@ -1603,7 +1611,7 @@ static bool loadStateText(Plugin *pl, const std::string &s, bool params = true)
             {
                 const int i = pl->indexOf((clap_id)id);
                 if (i >= 0)
-                    pl->value[(size_t)i].store((float)std::clamp(v, d[(size_t)i].min, d[(size_t)i].max), std::memory_order_relaxed);
+                    pl->value[(size_t)i].store((float)storedValue(d[(size_t)i], v), std::memory_order_relaxed);
             }
         }
     }
