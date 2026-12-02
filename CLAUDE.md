@@ -43,7 +43,8 @@ Gullay stays as it is; nothing here changes Gullay.
 ### Smooth (option): Signalsmith Stretch, in lanes
 - N shared mono stretchers (compile-time, default 4) each feeding its own lane buffer; a Smooth tap reads the
   lane nearest its pitch. Keeps formants (voices, sustained pads), softens attacks a little.
-- Latency: presetDefault (120 ms block, 30 ms interval) gives about 120 ms before a Smooth tap can sound;
+- Latency: presetDefault (120 ms block, 30 ms interval) gives about 120 ms before a Smooth tap can sound (150 ms since
+  v0.4.9, with split computation);
   subtracted from the tap's read time, not reported to the host. Smooth taps shorter than that are flagged.
 - splitComputation: try it and measure (it adds one interval, 30 ms, of latency).
 - Lanes run whenever any tap uses Smooth, so their buffers always hold history.
@@ -183,6 +184,53 @@ Decisions made while building (revisit if they don't sound right):
   Follow the input, patterns as presets, dotted steps (the engine's grid is whole steps per beat), ratchet pitch
   (Up the scale / Down), Weather as a mod target, oversampling Grit and the filter, Smooth lanes keeping a
   by-semitone note off the scale.
+
+## v0.4.9 (2026-12-01, strict test pass for Mac and Windows: vst-starter-kit's skills and validators)
+Tested with Steinberg's VST3 validator (47 + 537 extensive, all pass), the kit's plugincheck (VST3), ASan/UBSan and
+TSan over every test program, and a new strict host test (tools/tests-extra/v049_strict.cpp). Every factory preset,
+pattern preset and 24 random settings sound identical to v0.4.8 (v049_same_sound.cpp; one random case differs by 1.2e-4
+from the Smooth change below, and Clear cases by rounding noise only).
+- State load calls params rescan (VALUES | TEXT): through clap-wrapper a VST3 host kept the old values and sent them
+  back (plugincheck: 366 of 412 settings did not survive save and reload).
+- Stepped settings are stored as whole steps (storedValue: host events, setValue, state). clap-wrapper sends a VST3
+  host's value unrounded (5.5) but reports it back floored (5); Patter played and showed 6: after a reload the host
+  showed, and sent back, the step below.
+- Tail: CLAP tail extension, infinite (UINT32_MAX), never announced as changed (clap-wrapper's tail_changed restarts a
+  VST3 plugin, from the audio thread, which clears the echoes). The VST3 had reported no tail.
+- Clear and host reset (clap-wrapper resets on every setProcessing(false)): Engine::clearAudio no longer zeroes
+  ~20 MB (48 kHz) to ~150 MB (192 kHz) on the audio thread (a 21 ms stall at 192 kHz). bufFrom gates the main buffer's
+  reads (at(), sincRead's fast path), the lanes' validFrom, the ratchet rings' rWritten and the resonators' fresh
+  count: older samples read as silence, exactly as zeroed buffers. Engine::reset (prepare) still zeroes everything.
+  Idle Smooth lanes are not reset at Clear (a lane resets its stretcher when it is next given a key).
+- Smooth lanes: Signalsmith presetDefault(1, sr, true): split computation spreads each 30 ms interval's spectral
+  work (Glass Choir at 64-sample blocks: worst block 151 % -> 19 %). Latency 7200 samples at 48 kHz (150 ms, was
+  120 ms), taken off the tap's delay as before; output otherwise bit-identical.
+- alignSeam reads the old grain once per seam (seamA), not once per offset tried; a silent old grain returns lo at
+  once (what the full search gave). Same result; a long Grain on a busy pattern: worst block 115 % -> 30 %.
+- Host events: one SPSC queue per writer (qMain: the window; qAudio: process and flush, chosen by tAudioSide), drained
+  together. One queue had two writers (the window, and Clear springing back / MIDI Learn on the audio thread).
+- Pattern seqlock: an acquire fence between the copy and the second seq load (ARM could pass a torn copy).
+- HalfBand::even and Engine::shapeTables: built once by a function-local static (thread-safe), from prepare.
+- Windows window: class registered with Patter's own module handle under a per-module name (PatterWebHost_<address>),
+  unregistered when the last window closes (it was registered under the host's .exe and never unregistered).
+- Tests: v049_strict (allocation inside process, finite output, host calls from the right thread, rescan after
+  load, tail, 22.05-384 kHz and blocks 1-8192, 0-sample calls, per-setting CPU cost, Clear/reset cost, automation load,
+  two writers; sections by letter for profiling), v049_same_sound (two builds, same cases). Both build with PT_TESTS.
+- Windows CI (build.yml): pushes to main and v*-test; strict test, pluginval strictness 10 (4 rates, 7 block sizes)
+  and with the window, the VST3 validator (built from the SDK clap-wrapper fetches), clap-validator; logs in the zip.
+- tools/test-mac.sh: builds CLAP and VST3 (arm64 + x86_64) in ~/Library/Caches/PatterBuild, runs the tests (and the
+  x86_64 half under Rosetta), compares the sound with build/mac-all, runs pluginval, clap-validator and the kit's
+  plugincheck, checks signatures, installs CLAP and VST3 (keeping the previous ones), writes build/test-results-v*/.
+- Measured (x86-64, this build): at 64-sample blocks every factory preset's worst block is under 60 % (Dorian Steps,
+  Ringing Gutters highest); Clear 4-9 % (48 kHz), 19-30 % (192 kHz); automation (a value every 16 samples) ~3 % mean.
+  Not changed: Spectral lanes compute their frames in the same block (Frozen Puddle ~40 % worst at 64); staggering
+  them would change the sound. Extreme random settings with many pitch-modulated Crisp taps can reach ~90 % of a
+  128-sample block now and then.
+- Known, not changed: the macOS window's Objective-C class names carry the build's timestamp, the same in the CLAP
+  and the VST3 of one build; with both loaded in one process the runtime uses one class for both (harmless unless
+  one binary is unloaded while the other's window is open).
+- Old test programs: v043_forecast expects the v0.4.4 Forecast (replaced by Chance of in v0.4.5); v046_filters'
+  first mode measures Loop over the whole output (its second mode, argv[2], is the one that holds). Both as in v0.4.8.
 
 ## v0.4.8 (2026-11-29, beta for GitHub)
 - alignSeam (Crisp seam search) stepped in samples, so at 192 kHz it did 4x the steps of 4x the length (16x the
