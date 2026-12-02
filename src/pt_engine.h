@@ -382,7 +382,9 @@ class Engine
         }
         for (auto &sl : spec)
             sl.prepare(sr, n);
-        SpecLane::snapToScaleFn = snapToScale;
+        if (SpecLane::snapToScaleFn != snapToScale) // v0.4.9: written once, by the first prepare, before any lane runs
+            SpecLane::snapToScaleFn = snapToScale;
+        (void)shapeTables(), (void)HalfBand::even(); // v0.4.9: the shared tables are built here, not on the audio thread
         {
             int rn = 1;
             while (rn < (int)(sr / 25.0) + 8)
@@ -2013,27 +2015,30 @@ class Engine
     }
     static const float (*shapeTables())[curveN + 1]
     {
-        static float t[numLfoShapes][curveN + 1];
-        static bool made = false;
-        if (!made)
+        // v0.4.9: built once, thread-safely (was a plain flag, built on the audio thread at first use); prepare() builds it
+        struct Tables
         {
-            auto pts = [&](int s, std::initializer_list<CurvePoint> l) { renderCurve(l.begin(), (int)l.size(), t[s]); };
-            pts(0, {{0, 0, 1}, {0.12f, 0.9f, 0.5f}, {0.3f, 0.2f, 2}, {0.42f, 0.6f, 1}, {0.62f, -0.8f, 0.45f}, {0.8f, -0.2f, 2.2f}, {1, 0, 1}});
-            for (int i = 0; i <= curveN; ++i)
-                t[1][i] = (float)std::sin(2.0 * 3.14159265358979 * i / curveN);
-            pts(2, {{0, 0, 1}, {0.25f, 1, 1}, {0.75f, -1, 1}, {1, 0, 1}});
-            pts(3, {{0, -1, 1}, {1, 1, 1}});
-            pts(4, {{0, 1, 1}, {0.5f, 1, 1}, {0.5f, -1, 1}, {1, -1, 1}});
-            pts(5, {{0, -1, 1}, {0.85f, 1, 0.35f}, {1, 1, 1}});
-            pts(6, {{0, -1, 1}, {0.9f, 1, 3}, {0.9f, -1, 1}, {1, -1, 1}});
-            pts(7, {{0, 1, 1}, {0.28f, -1, 2}, {0.46f, 0.35f, 0.5f}, {0.62f, -1, 2}, {0.74f, -0.35f, 0.5f}, {0.84f, -1, 2}, {0.92f, -0.75f, 0.5f}, {1, -1, 2}});
-            pts(8, {{0, -1, 1}, {0.25f, -1, 1}, {0.25f, -0.33f, 1}, {0.5f, -0.33f, 1}, {0.5f, 0.33f, 1}, {0.75f, 0.33f, 1}, {0.75f, 1, 1}, {1, 1, 1}});
-            static constexpr float sh[8] = {0.42f, -0.81f, 0.13f, 0.95f, -0.37f, 0.66f, -0.58f, -0.12f};
-            for (int i = 0; i <= curveN; ++i)
-                t[9][i] = sh[std::min(7, i * 8 / curveN)];
-            made = true;
-        }
-        return t;
+            float t[numLfoShapes][curveN + 1]{};
+            Tables()
+            {
+                auto pts = [&](int s, std::initializer_list<CurvePoint> l) { renderCurve(l.begin(), (int)l.size(), t[s]); };
+                pts(0, {{0, 0, 1}, {0.12f, 0.9f, 0.5f}, {0.3f, 0.2f, 2}, {0.42f, 0.6f, 1}, {0.62f, -0.8f, 0.45f}, {0.8f, -0.2f, 2.2f}, {1, 0, 1}});
+                for (int i = 0; i <= curveN; ++i)
+                    t[1][i] = (float)std::sin(2.0 * 3.14159265358979 * i / curveN);
+                pts(2, {{0, 0, 1}, {0.25f, 1, 1}, {0.75f, -1, 1}, {1, 0, 1}});
+                pts(3, {{0, -1, 1}, {1, 1, 1}});
+                pts(4, {{0, 1, 1}, {0.5f, 1, 1}, {0.5f, -1, 1}, {1, -1, 1}});
+                pts(5, {{0, -1, 1}, {0.85f, 1, 0.35f}, {1, 1, 1}});
+                pts(6, {{0, -1, 1}, {0.9f, 1, 3}, {0.9f, -1, 1}, {1, -1, 1}});
+                pts(7, {{0, 1, 1}, {0.28f, -1, 2}, {0.46f, 0.35f, 0.5f}, {0.62f, -1, 2}, {0.74f, -0.35f, 0.5f}, {0.84f, -1, 2}, {0.92f, -0.75f, 0.5f}, {1, -1, 2}});
+                pts(8, {{0, -1, 1}, {0.25f, -1, 1}, {0.25f, -0.33f, 1}, {0.5f, -0.33f, 1}, {0.5f, 0.33f, 1}, {0.75f, 0.33f, 1}, {0.75f, 1, 1}, {1, 1, 1}});
+                static constexpr float sh[8] = {0.42f, -0.81f, 0.13f, 0.95f, -0.37f, 0.66f, -0.58f, -0.12f};
+                for (int i = 0; i <= curveN; ++i)
+                    t[9][i] = sh[std::min(7, i * 8 / curveN)];
+            }
+        };
+        static const Tables tables;
+        return tables.t;
     }
     float lfoValueShown(int k) const { return lfoShown[(size_t)std::clamp(k, 0, numLfos - 1)].load(std::memory_order_relaxed); }
     float lfoPhaseShown(int k) const { return lfoShownPh[(size_t)std::clamp(k, 0, numLfos - 1)].load(std::memory_order_relaxed); }

@@ -244,22 +244,26 @@ struct HalfBand
 {
     static const float *even() // h[2m], m = 0..23 (the centre tap, h[23] = 0.5, is the only odd one)
     {
-        static float e[24];
-        static bool made = false;
-        if (!made)
+        // v0.4.9: built once, thread-safely (a plain flag let two instances build it at once, one reading it half made);
+        // Engine::prepare calls this on the main thread, so the audio thread never builds it
+        struct Table
         {
-            auto bessel0 = [](double x) { double s = 1, t = 1; for (int k = 1; k < 30; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
-            const double beta = 8.0, c = 23.0;
-            for (int m = 0; m < 24; ++m)
+            float e[24];
+            Table()
             {
-                const double n = 2.0 * m - c, x = n / 2.0;
-                const double sinc = std::sin(3.14159265358979 * x) / (3.14159265358979 * x);
-                const double w = bessel0(beta * std::sqrt(std::max(0.0, 1.0 - (n / c) * (n / c)))) / bessel0(beta);
-                e[m] = (float)(0.5 * sinc * w);
+                auto bessel0 = [](double x) { double s = 1, t = 1; for (int k = 1; k < 30; ++k) { t *= (x / (2.0 * k)) * (x / (2.0 * k)); s += t; } return s; };
+                const double beta = 8.0, c = 23.0;
+                for (int m = 0; m < 24; ++m)
+                {
+                    const double n = 2.0 * m - c, x = n / 2.0;
+                    const double sinc = std::sin(3.14159265358979 * x) / (3.14159265358979 * x);
+                    const double w = bessel0(beta * std::sqrt(std::max(0.0, 1.0 - (n / c) * (n / c)))) / bessel0(beta);
+                    e[m] = (float)(0.5 * sinc * w);
+                }
             }
-            made = true;
-        }
-        return e;
+        };
+        static const Table t;
+        return t.e;
     }
     float xh[128]{};
     int xi{0};
