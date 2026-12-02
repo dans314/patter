@@ -508,12 +508,17 @@ struct Resonator
     int model{0};
     // modal: three band-pass SVFs
     float ic1[3]{}, ic2[3]{}, a1[3]{}, a2[3]{}, a3[3]{}, k[3]{}, mg[3]{};
-    void attach(float *m, int len) { mem = m, n = len; reset(); }
-    void reset()
+    int fresh{0}; // v0.4.9: samples written since a reset; older ones read as silence (the memory is not zeroed on the audio thread)
+    void attach(float *m, int len)
     {
+        mem = m, n = len;
         if (mem)
             std::fill(mem, mem + n, 0.f);
-        lp = 0, w = 0, dcX = dcY = 0;
+        reset();
+    }
+    void reset()
+    {
+        lp = 0, w = 0, dcX = dcY = 0, fresh = 0;
         for (int i = 0; i < 3; ++i)
             ic1[i] = ic2[i] = 0.f;
     }
@@ -564,7 +569,8 @@ struct Resonator
         const float rp = (float)w - period;
         const int i0 = (int)std::floor(rp);
         const float f = rp - (float)i0;
-        const float a = mem[(size_t)((i0 % n + n) % n)], b = mem[(size_t)(((i0 + 1) % n + n) % n)];
+        const int ageA = w - i0, ageB = ageA - 1; // 1: the last sample written
+        const float a = ageA <= fresh ? mem[(size_t)((i0 % n + n) % n)] : 0.f, b = ageB <= fresh ? mem[(size_t)(((i0 + 1) % n + n) % n)] : 0.f;
         float d = a + f * (b - a);
         const float lpA = model == 0 ? 0.08f + 0.9f * bright : 0.6f + 0.4f * bright;
         lp += lpA * (d - lp), d = lp;
@@ -578,6 +584,8 @@ struct Resonator
         mem[(size_t)w] = y;
         if (++w >= n)
             w = 0;
+        if (fresh < n)
+            ++fresh;
         return y / (1.f + 0.3f * std::fabs(y)); // a held note right on the ring builds up: round it off (outside the loop)
     }
 };

@@ -98,6 +98,12 @@ class SpecLane
         std::fill(buf.begin(), buf.end(), 0.f);
         active = false, key = 1e9f, validFrom = 0;
     }
+    // v0.4.9: a Clear on the audio thread: the buffer is not zeroed; what it holds from before `from` reads as silence
+    void clearFrom(int64_t from)
+    {
+        clear();
+        active = false, key = 1e9f, validFrom = from;
+    }
     // n samples of what was written, at memory time T0; their result lands in buf at T0 (a window late)
     void process(const float *x, int n, int64_t T0, int64_t mask, float semis, const SpecSettings &s, int64_t cycle)
     {

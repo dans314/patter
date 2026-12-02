@@ -417,17 +417,29 @@ class Engine
         slide = (int)std::lround(0.015 * sr);
         reset();
     }
+    // the whole state, buffers zeroed (prepare, on the main thread)
     void reset()
     {
         std::fill(buf.begin(), buf.end(), 0.f);
         for (auto &l : lanes)
-        {
-            std::fill(l.buf.begin(), l.buf.end(), 0.f);
-            l.st->reset();
-            l.active = false, l.key = 1e9f, l.semi = 0, l.validFrom = 0;
-        }
+            std::fill(l.buf.begin(), l.buf.end(), 0.f), l.st->reset();
         for (auto &sl : spec)
             sl.resetAll();
+        std::fill(ratchetMem.begin(), ratchetMem.end(), 0.f), std::fill(resMem.begin(), resMem.end(), 0.f);
+        now = 1 << 16; // start well past 0, so reads behind the head never wrap below zero
+        clearState(0);
+    }
+    // v0.4.9: Clear and the host's reset, on the audio thread. The buffers are not zeroed (at 192 kHz that was ~150 MB in
+    // one block, a 20 ms stall); everything written before now reads as silence instead (bufFrom, the lanes' validFrom,
+    // the ratchet rings' and resonators' counts of what was written since), which sounds exactly as zeroed buffers.
+    void clearAudio() { clearState(now); }
+    void clearState(int64_t from)
+    {
+        bufFrom = from;
+        for (auto &l : lanes) // a lane resets its stretcher when it is next given a key (below, in block), so not here
+            l.active = false, l.key = 1e9f, l.semi = 0, l.validFrom = from;
+        for (auto &sl : spec)
+            sl.clearFrom(from);
         for (auto &b : bank)
             for (auto &v : b)
                 v.resetAudio();
@@ -435,7 +447,6 @@ class Engine
         for (auto &w : waveShown)
             w.store(0.f, std::memory_order_relaxed);
         waveBin = -1, waveMax = 0;
-        now = 1 << 16; // start well past 0, so reads behind the head never wrap below zero
         onsetCount = 0, fast = slow = 0, lastOnset = -1000000;
         fbHp = fbLp = 0, fbPrev = 0, memHold = 0, memPhase = 0, memLp1 = memLp2 = 0;
         climbPrev = 0;
@@ -560,6 +571,7 @@ class Engine
         float dtLp{0};              // v0.4.3: Drive Tone's split
         float *rb{nullptr};         // ratchets: this tap's recent output
         int rpos{0}, rNow{1}, rn{0};
+        int rWritten{0};            // v0.4.9: samples written to the ring since a clear (older ones read as silence)
         float spaceW{0};            // how much of the 3D sound (ramps with Space Mix)
         float peak{0};
         Resonator res;              // tuned to the tap's note
@@ -574,8 +586,7 @@ class Engine
             window = std::numeric_limits<int64_t>::min(), gate = 0, windows = 0, pass = true;
             line = linePrev = -1, lineXf = 1, ic1 = ic2 = 0, peak = 0, stSet = false;
             sp.reset(), grit.reset(), zp.reset(), res.reset(), osd.s1.reset(), osd.s2.reset(), rNow = 1, dtLp = 0;
-            if (rb)
-                std::fill(rb, rb + rn, 0.f);
+            rWritten = 0; // v0.4.9: the ring is not zeroed; what it held reads as silence
         }
     };
     struct Lane
@@ -598,7 +609,8 @@ class Engine
     };
 
     // ----- buffer reads
-    inline float at(const std::vector<float> &b, int64_t i) const { return b[(size_t)(i & mask)]; }
+    // v0.4.9: the main buffer reads as silence before bufFrom (what was written before a Clear)
+    inline float at(const std::vector<float> &b, int64_t i) const { return (&b == &buf && i < bufFrom) ? 0.f : b[(size_t)(i & mask)]; }
     inline float hermite(const std::vector<float> &b, double pos) const
     {
         const int64_t i = (int64_t)std::floor(pos);
@@ -618,7 +630,7 @@ class Engine
         const float *dc = &sinc.dc[((size_t)table * (SincBank::P + 1) + (size_t)p) * SincBank::W];
         const int64_t base = i0 - SincBank::H + 1;
         float acc = 0;
-        if (((base & mask) + SincBank::W) <= (int64_t)buf.size()) // no wrap inside the window: straight loop
+        if (base >= bufFrom && ((base & mask) + SincBank::W) <= (int64_t)buf.size()) // no wrap, nothing cleared, inside the window: straight loop
         {
             const float *x = &buf[(size_t)(base & mask)];
             for (int k = 0; k < SincBank::W; ++k)
@@ -725,7 +737,7 @@ class Engine
         if (const unsigned c = clearReq.load(std::memory_order_relaxed); c != clearSeen)
         {
             clearSeen = c;
-            reset();
+            clearAudio();
         }
         // patterns from the main thread
         for (int s = 0; s < kAllSlots; ++s)
@@ -1265,6 +1277,8 @@ class Engine
                     for (int j = 0; j < n; ++j)
                     {
                         v.rb[v.rpos] = y[j];
+                        if (v.rWritten < v.rn)
+                            ++v.rWritten;
                         float o = y[j];
                         for (int k = 1; k < R; ++k)
                         {
@@ -1273,7 +1287,10 @@ class Engine
                                 rp += (float)v.rn;
                             const int i0 = (int)rp, i1 = i0 + 1 >= v.rn ? 0 : i0 + 1;
                             const float fr = rp - (float)i0;
-                            o += gains[k] * (v.rb[i0] + fr * (v.rb[i1] - v.rb[i0]));
+                            // ages (0: just written); what was written before a clear is silence
+                            const int a0 = v.rpos - i0 < 0 ? v.rpos - i0 + v.rn : v.rpos - i0, a1 = a0 == 0 ? v.rn - 1 : a0 - 1;
+                            const float x0 = a0 < v.rWritten ? v.rb[i0] : 0.f, x1 = a1 < v.rWritten ? v.rb[i1] : 0.f;
+                            o += gains[k] * (x0 + fr * (x1 - x0));
                         }
                         y[j] = o;
                         if (++v.rpos >= v.rn)
@@ -2137,6 +2154,7 @@ class Engine
     int cur{0}, playing{0};
     float morph{1}, morphStep{0};
     bool needInit{true}, patternEdited{false};
+    int64_t bufFrom{0}; // v0.4.9: the main buffer reads as silence before this (a Clear)
     std::array<Pub, kAllSlots> pub{};
     std::array<PatternData, kAllSlots> pats{};
     HostTime host{};

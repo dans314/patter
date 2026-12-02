@@ -300,7 +300,7 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { std::printf("usage: v049_strict path/to/Patter.clap [quick]\n"); return 2; }
     const bool quick = argc > 2 && !std::strcmp(argv[2], "quick");
-    const std::string only = argc > 3 ? argv[3] : "12345678";
+    const std::string only = argc > 3 ? argv[3] : "123456789";
     auto want = [&](int k) { return only.find((char)('0' + k)) != std::string::npos; };
     setvbuf(stdout, nullptr, _IONBF, 0);
     void *lib = dlopen(argv[1], RTLD_NOW);
@@ -514,6 +514,55 @@ int main(int argc, char **argv)
         for (auto &s : spikes) over += s.worst > 0.7;
         if (over) warn("settings whose change makes one 128-sample block take over 70 % of its time", fmt("(%d; the list above)", over));
         else check(true, "no setting change makes a 128-sample block take over 70 % of its time");
+    }
+
+    // ---- 9: Clear and a host reset (clap-wrapper resets the plugin each time a VST3 host stops processing it): the
+    // block they land in must not take longer than its own time (128 samples), at 48 and 192 kHz
+    if (want(9))
+    {
+        clap_id clearId = 0;
+        for (auto &pi : ps) if (!std::strcmp(pi.name, "Clear")) clearId = pi.id;
+        for (double sr : {48000.0, 192000.0})
+        {
+            const double blockSec = 128 / sr;
+            double worstClear = 0, worstReset = 0, worstSteady = 0;
+            Inst I;
+            I.open(sr, 128);
+            I.send("preset factory 9");
+            I.run((long)sr, 128, [&](long i) { return plucks(i, sr); }); // warm (pages touched)
+            for (int k = 0; k < 5; ++k)
+            {
+                I.worstSec = 0;
+                I.run(128 * 20, 128, [&](long i) { return plucks(i, sr); });
+                worstSteady = std::max(worstSteady, I.worstSec);
+                EventList ev;
+                ev.param(0, clearId, 1.0);
+                I.worstSec = 0;
+                I.block(128, [&](long i) { return plucks(i, sr); }, &ev);
+                I.run(128 * 4, 128, [&](long i) { return plucks(i, sr); });
+                worstClear = std::max(worstClear, I.worstSec);
+                I.p->reset(I.p); // the host's reset ([audio-thread]); its work lands in the next blocks
+                I.worstSec = 0;
+                I.run(128 * 5, 128, [&](long i) { return plucks(i, sr); });
+                worstReset = std::max(worstReset, I.worstSec);
+            }
+            // and Clear empties the echoes at once: with no input, the output is silent from the next block
+            {
+                EventList ev;
+                ev.param(0, clearId, 1.0);
+                I.run((long)(sr * 0.5), 128, [&](long i) { return plucks(i, sr); });
+                I.block(128, [](long) { return 0.f; }, &ev);
+                std::vector<float> after;
+                I.run((long)(sr * 2), 128, [](long) { return 0.f; }, &after);
+                double pk = 0;
+                for (float x : after) pk = std::max(pk, (double)std::fabs(x));
+                check(pk < 1e-5, fmt("Clear at %.0f kHz empties the echoes at once (no input: silence)", sr / 1000), fmt("(peak after %.1f dBFS)", 20 * std::log10(std::max(pk, 1e-12))));
+            }
+            I.close();
+            const double ratio = std::max(worstClear, worstReset) / blockSec;
+            check(ratio < 0.7, fmt("Clear and a host reset at %.0f kHz: the block they land in takes under 70 %% of its time", sr / 1000),
+                  fmt("(Clear %.0f %%, reset %.0f %%, steady worst %.0f %% of a 128-sample block)", 100 * worstClear / blockSec, 100 * worstReset / blockSec, 100 * worstSteady / blockSec));
+        }
     }
 
     // ---- 8: two writers to the host's event queue

@@ -64,7 +64,7 @@ struct Rng
     double u() { return n() / 4294967296.0; }
     int i(int k) { return k <= 1 ? 0 : (int)(n() % (uint32_t)k); }
 };
-struct Case { std::string name, preset; std::vector<Ev> evs; double sr; int blockMin, blockMax; double secs; };
+struct Case { std::string name, preset; std::vector<Ev> evs; double sr; int blockMin, blockMax; double secs; double clearAt = -1; clap_id clearId = 0; };
 
 static std::vector<float> render(Lib &L, const Case &c)
 {
@@ -107,6 +107,13 @@ static std::vector<float> render(Lib &L, const Case &c)
                 ev.e.push_back(x);
             }
         first = false;
+        if (c.clearAt >= 0 && pos <= (long)(c.clearAt * c.sr) && pos + n > (long)(c.clearAt * c.sr)) // Clear, half way
+        {
+            clap_event_param_value_t x{};
+            x.header = {sizeof(x), (uint32_t)((long)(c.clearAt * c.sr) - pos), CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
+            x.param_id = c.clearId, x.note_id = -1, x.port_index = -1, x.channel = -1, x.key = -1, x.value = 1.0;
+            ev.e.push_back(x);
+        }
         clap_process_t pr{};
         pr.steady_time = pos, pr.frames_count = (uint32_t)n, pr.transport = &tr;
         pr.audio_inputs = &bi, pr.audio_outputs = &bo, pr.audio_inputs_count = pr.audio_outputs_count = 1;
@@ -151,6 +158,20 @@ int main(int argc, char **argv)
         cases.push_back(c);
     }
     for (int k : {0, 4, 9, 12, 16}) cases.push_back({"preset " + std::to_string(k) + " at 96 kHz, odd blocks", "preset factory " + std::to_string(k), {}, 96000, 1, 700, 3.0});
+    clap_id clearId = 0;
+    {
+        const clap_plugin_t *p = B.fac->create_plugin(B.fac, &host, B.desc->id);
+        p->init(p);
+        auto *pa = (const clap_plugin_params_t *)p->get_extension(p, CLAP_EXT_PARAMS);
+        for (uint32_t k = 0; k < pa->count(p); ++k) { clap_param_info_t in{}; pa->get_info(p, k, &in); if (!std::strcmp(in.name, "Clear")) clearId = in.id; }
+        p->destroy(p);
+    }
+    for (int k = 0; k < 17; ++k) // Clear half way through every factory sound
+    {
+        Case c{"preset " + std::to_string(k) + ", Clear at 2.3 s", "preset factory " + std::to_string(k), {}, 48000, 512, 512, 5.0};
+        c.clearAt = 2.3, c.clearId = clearId;
+        cases.push_back(c);
+    }
     int bad = 0;
     double worst = 0;
     std::string worstName;
