@@ -376,7 +376,10 @@ class Engine
         {
             l.buf.assign(n, 0.f);
             l.st = std::make_unique<signalsmith::stretch::SignalsmithStretch<float>>();
-            l.st->presetDefault(1, (float)sr);
+            // v0.4.9: split computation spreads each 30 ms interval's spectral work across the interval (Glass Choir at 64-sample
+            // blocks: worst block 151 % -> 19 %); it adds one interval (30 ms) of latency, taken off each Smooth tap's delay as
+            // before, so a Smooth tap needs 150 ms (was 120 ms). The output is otherwise the same.
+            l.st->presetDefault(1, (float)sr, true);
             l.latency = l.st->inputLatency() + l.st->outputLatency();
             l.in.assign(kCtl, 0.f), l.out.assign(kCtl, 0.f);
         }

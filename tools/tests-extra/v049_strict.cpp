@@ -307,7 +307,7 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { std::printf("usage: v049_strict path/to/Patter.clap [quick]\n"); return 2; }
     const bool quick = argc > 2 && !std::strcmp(argv[2], "quick");
-    const std::string only = argc > 3 ? argv[3] : "123456789";
+    const std::string only = argc > 3 ? argv[3] : "1234567890";
     auto want = [&](int k) { return only.find((char)('0' + k)) != std::string::npos; };
     setvbuf(stdout, nullptr, _IONBF, 0);
     void *lib = dlopen(argv[1], RTLD_NOW);
@@ -362,11 +362,11 @@ int main(int argc, char **argv)
             for (int b = 0; b < blocks; ++b)
             {
                 EventList ev;
-                const int n = 1 + r.i(1024);
-                for (int k = 0, m = r.i(6); k < m; ++k) { const auto &pi = sound[(size_t)r.i((int)sound.size())]; ev.param((uint32_t)r.i(n), pi.id, randValue(pi, r)); }
-                if (r.u() < 0.1) ev.note((uint32_t)r.i(n), true, 36 + r.i(48), 0.2 + 0.8 * r.u());
-                if (r.u() < 0.1) ev.note((uint32_t)r.i(n), false, 36 + r.i(48), 0);
-                if (r.u() < 0.05) ev.midi((uint32_t)r.i(n), 0xB0, (uint8_t)r.i(120), (uint8_t)r.i(128));
+                const int n = r.u() < 0.03 ? 0 : 1 + r.i(1024); // some hosts (FL Studio, VST3 hosts) send 0-sample calls with events
+                for (int k = 0, m = r.i(6); k < m; ++k) { const auto &pi = sound[(size_t)r.i((int)sound.size())]; ev.param((uint32_t)r.i(std::max(n, 1)), pi.id, randValue(pi, r)); }
+                if (r.u() < 0.1) ev.note((uint32_t)r.i(std::max(n, 1)), true, 36 + r.i(48), 0.2 + 0.8 * r.u());
+                if (r.u() < 0.1) ev.note((uint32_t)r.i(std::max(n, 1)), false, 36 + r.i(48), 0);
+                if (r.u() < 0.05) ev.midi((uint32_t)r.i(std::max(n, 1)), 0xB0, (uint8_t)r.i(120), (uint8_t)r.i(128));
                 if (r.u() < 0.02) I.beats = r.u() * 64, I.playing = r.u() < 0.8; // a jump in the song, or stop
                 if (r.u() < 0.01) I.tempo = 60 + r.u() * 140;
                 I.block(n, [&](long i) { return plucks(i % (long)(I.sr * 4), I.sr); }, &ev);
@@ -570,6 +570,61 @@ int main(int argc, char **argv)
             check(ratio < 0.7, fmt("Clear and a host reset at %.0f kHz: the block they land in takes under 70 %% of its time", sr / 1000),
                   fmt("(Clear %.0f %%, reset %.0f %%, steady worst %.0f %% of a 128-sample block)", 100 * worstClear / blockSec, 100 * worstReset / blockSec, 100 * worstSteady / blockSec));
         }
+    }
+
+    // ---- 10: automation, as a DAW sends it: one knob moving every block, and a curve sending a value every 16 samples
+    // (the plugin splits the block at each event). Mean and worst block, 128 samples at 48 kHz.
+    if (want(0))
+    {
+        clap_id mixId = 0;
+        for (auto &pi : ps) if (!std::strcmp(pi.name, "Mix")) mixId = pi.id;
+        for (int preset : {-1, 9})
+            for (int every : {0, 128, 16})
+            {
+                Inst I;
+                I.open(48000, 128);
+                if (preset >= 0) I.send("preset factory " + std::to_string(preset));
+                I.run(48000, 128, [&](long i) { return plucks(i, I.sr); });
+                I.timeBlocks = true;
+                for (int b = 0; b < 1500; ++b)
+                {
+                    EventList ev;
+                    if (every > 0)
+                        for (int t = 0; t < 128; t += every) ev.param((uint32_t)t, mixId, 0.3 + 0.2 * std::sin((b * 128 + t) * 0.0005));
+                    I.block(128, [&](long i) { return plucks(i % 192000, I.sr); }, &ev);
+                }
+                double mean = 0, worst = 0;
+                for (double x : I.blockSec) mean += x, worst = std::max(worst, x);
+                mean /= (double)I.blockSec.size();
+                const double bs = 128 / 48000.0;
+                std::printf("--    %-9s %-34s mean %5.1f %%  worst %5.1f %% of a 128-sample block\n", preset < 0 ? "default" : "preset 9",
+                            every == 0 ? "no automation" : every == 128 ? "Mix automated (one value a block)" : "Mix automated (a value every 16 samples)", 100 * mean / bs, 100 * worst / bs);
+                if (every == 16) check(mean / bs < 0.5, fmt("dense automation (%s): mean under 50 %% of the block", preset < 0 ? "default" : "preset 9"), fmt("(%.0f %%)", 100 * mean / bs));
+                I.close();
+            }
+    }
+
+    // ---- 11 (run on its own: "b"): every factory preset at 64- and 128-sample blocks, 48 kHz: mean and worst block
+    if (only.find('b') != std::string::npos)
+    {
+        for (int blk : {64, 128})
+            for (int k = 0; k < 17; ++k)
+            {
+                Inst I;
+                I.open(48000, blk);
+                I.send("preset factory " + std::to_string(k));
+                I.run(48000, blk, [&](long i) { return plucks(i, I.sr); });
+                I.timeBlocks = true;
+                I.run(48000 * 8, blk, [&](long i) { return plucks(i % 192000, I.sr); });
+                std::vector<double> v = I.blockSec;
+                std::sort(v.begin(), v.end());
+                double mean = 0;
+                for (double x : v) mean += x;
+                mean /= (double)v.size();
+                const double bs = blk / 48000.0;
+                std::printf("--    %3d samples, preset %2d: mean %5.1f %%  99.9th %5.1f %%  worst %5.1f %%\n", blk, k, 100 * mean / bs, 100 * v[v.size() * 999 / 1000] / bs, 100 * v.back() / bs);
+                I.close();
+            }
     }
 
     // ---- 8: two writers to the host's event queue

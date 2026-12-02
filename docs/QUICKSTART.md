@@ -130,7 +130,7 @@ locks. Lockable: Transpose, Depth, Drive, Bits, Grit Rate, Grit Mix, the filter'
 ## Crisp, Smooth and Spectral
 
 - **Crisp** (default) plays a tap like a sampler: sharp attacks, clean tone, formants move with the pitch.
-- **Smooth** (Signalsmith Stretch) keeps a voice's character, softens attacks; needs 120 ms of delay.
+- **Smooth** (Signalsmith Stretch) keeps a voice's character, softens attacks; needs 150 ms of delay.
 - **Spectral** moves the partials: glassier, softer, and it can harmonize, smear and freeze; needs about 43 ms
   (Balanced). Taps closer than they need are marked "late".
 
