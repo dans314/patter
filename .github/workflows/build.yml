@@ -68,6 +68,7 @@ jobs:
         run: |
           exe=$(find build -iname "v049_strict.exe" | head -1)
           "$exe" "$CLAP" full | tee logs/strict-test.txt
+          "$exe" "$CLAP" quick b | tee logs/cpu-per-preset.txt
           ! grep -q "^FAIL" logs/strict-test.txt
 
       # ---- the validators (each records its result; the last step fails the job if any failed)
@@ -82,7 +83,7 @@ jobs:
           "$pv" --strictness-level 10 --skip-gui-tests --timeout-ms 900000 --sample-rates 44100,48000,96000,192000 \
                 --block-sizes 32,64,128,256,512,1024,2048 --validate "$VST3" > logs/pluginval-10.txt 2>&1
           s=$?; set -e
-          tail -5 logs/pluginval-10.txt; echo "pluginval strictness 10: exit $s" | tee -a logs/results.txt
+          grep -E "!!!|FAILED|SUCCESS" logs/pluginval-10.txt | head -20; echo "pluginval strictness 10: exit $s" | tee -a logs/results.txt
           exit $s
       - name: pluginval (VST3, strictness 5, the window opens and closes)
         continue-on-error: true
@@ -92,7 +93,7 @@ jobs:
           set +e
           "$pv" --strictness-level 5 --timeout-ms 600000 --validate "$VST3" > logs/pluginval-window.txt 2>&1
           s=$?; set -e
-          tail -5 logs/pluginval-window.txt; echo "pluginval with the window: exit $s" | tee -a logs/results.txt
+          grep -E "!!!|FAILED|SUCCESS|Editor" logs/pluginval-window.txt | head -20; echo "pluginval with the window: exit $s" | tee -a logs/results.txt
           exit $s
       - name: Steinberg VST3 validator (normal and extensive)
         continue-on-error: true
@@ -127,8 +128,9 @@ jobs:
           echo "clap-validator: $cv"
           set +e
           "$cv" validate "$CLAP" > logs/clap-validator.txt 2>&1; s=$?
+          "$cv" validate --only-failed "$CLAP" > logs/clap-validator-failed.txt 2>&1
           set -e
-          tail -6 logs/clap-validator.txt; echo "CLAP validator: exit $s" | tee -a logs/results.txt
+          cat logs/clap-validator-failed.txt; echo "CLAP validator: exit $s" | tee -a logs/results.txt
           exit $s
 
       # ---- the zip
