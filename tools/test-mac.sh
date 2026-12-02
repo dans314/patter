@@ -30,7 +30,7 @@ res()  { # name exit-code [note]
 
 step "Patter v$VER, $(date)"
 say "  macOS $(sw_vers -productVersion) on $(uname -m) ($(sysctl -n machdep.cpu.brand_string 2>/dev/null))"
-say "  source: $SRC ($(git -C "$SRC" log -1 --format='%h %s' 2>/dev/null | cut -c1-80))"
+say "  source: branch v$VER-test ($(git -C "$PATTER" log -1 --format='%h %s' "v$VER-test" 2>/dev/null | cut -c1-80)), built from $SRC"
 say "  compiler: $(clang --version 2>/dev/null | head -1)"
 command -v cmake >/dev/null 2>&1 || { say "  [!!]   CMake is missing. Install it with: brew install cmake"; exit 1; }
 say "  cmake $(cmake --version | head -1 | awk '{print $3}')"
@@ -50,6 +50,7 @@ VST3="$(find "$WORK" -maxdepth 4 -type d -name Patter.vst3 -not -path '*/_deps/*
 BIN="$(dirname "$(find "$WORK" -maxdepth 3 -type f -name v049_strict -perm -u+x | head -1)")"
 if [ $b -ne 0 ] || [ -z "$CLAP" ] || [ -z "$VST3" ]; then say "  The build did not finish: see build.txt"; grep -E "error" "$OUT/build.txt" | head -20 | tee -a "$SUM"; exit 1; fi
 for bundle in "$CLAP" "$VST3"; do codesign --force --deep --sign - "$bundle" > /dev/null 2>&1; done
+CLAPBIN="$(find "$CLAP/Contents/MacOS" -type f | head -1)" # the test programs load the binary inside the bundle
 say "  CLAP: $CLAP"
 say "  VST3: $VST3"
 
@@ -67,24 +68,25 @@ step "Patter's tests (this Mac's $(uname -m))"
 "$BIN/pt_engine_tests" > "$OUT/engine-tests.txt" 2>&1; e=$?
 if grep -q "^FAIL" "$OUT/engine-tests.txt"; then e=1; fi
 res "engine tests" $e "($(grep -c '^ok' "$OUT/engine-tests.txt") checks; $(grep 'heaviest layout' "$OUT/engine-tests.txt" | sed 's/.*(\(.*\))/\1/'))"
-"$BIN/pt_host_test" "$CLAP" > "$OUT/host-test.txt" 2>&1; e=$?
+"$BIN/pt_host_test" "$CLAPBIN" > "$OUT/host-test.txt" 2>&1; e=$?
 res "host test (the CLAP)" $e "($(grep -c '^ok' "$OUT/host-test.txt") checks)"
-"$BIN/v049_strict" "$CLAP" full > "$OUT/strict-test.txt" 2>&1; e=$?
+"$BIN/v049_strict" "$CLAPBIN" full > "$OUT/strict-test.txt" 2>&1; e=$?
 res "strict host test" $e "($(grep -c '^ok' "$OUT/strict-test.txt") checks, $(grep -c '^WARN' "$OUT/strict-test.txt") warnings)"
-"$BIN/v049_strict" "$CLAP" quick b > "$OUT/cpu-per-preset.txt" 2>&1
+"$BIN/v049_strict" "$CLAPBIN" quick b > "$OUT/cpu-per-preset.txt" 2>&1
 say "  CPU per factory preset (64- and 128-sample blocks, 48 kHz): cpu-per-preset.txt"
 grep -E "^--" "$OUT/cpu-per-preset.txt" | awk '{print $(NF-1), $0}' | sort -n | tail -3 | cut -d' ' -f2- | sed 's/^--/        heaviest:/' | tee -a "$SUM"
 OLD="$PATTER/build/mac-all/Patter.clap"
 if [ -d "$OLD" ]; then
-    "$BIN/v049_same_sound" "$OLD" "$CLAP" 2e-4 > "$OUT/same-sound.txt" 2>&1; e=$?
+    OLDBIN="$(find "$OLD/Contents/MacOS" -type f | head -1)"
+    "$BIN/v049_same_sound" "$OLDBIN" "$CLAPBIN" 2e-4 > "$OUT/same-sound.txt" 2>&1; e=$?
     res "same sound as your last build ($OLD)" $e "($(tail -1 "$OUT/same-sound.txt" | cut -c7-120))"
 else
     say "  [--]   no earlier build in build/mac-all to compare the sound with"
 fi
 if [ "$(uname -m)" = "arm64" ] && arch -x86_64 /usr/bin/true > /dev/null 2>&1; then
     step "Patter's tests, the Intel half (under Rosetta: for your Intel Macs; checks it works, not its speed)"
-    arch -x86_64 "$BIN/pt_host_test" "$CLAP" > "$OUT/host-test-x86_64.txt" 2>&1; res "host test, x86_64" $?
-    arch -x86_64 "$BIN/v049_strict" "$CLAP" quick 124568 > "$OUT/strict-test-x86_64.txt" 2>&1; res "strict host test, x86_64" $?
+    arch -x86_64 "$BIN/pt_host_test" "$CLAPBIN" > "$OUT/host-test-x86_64.txt" 2>&1; res "host test, x86_64" $?
+    arch -x86_64 "$BIN/v049_strict" "$CLAPBIN" quick 124568 > "$OUT/strict-test-x86_64.txt" 2>&1; res "strict host test, x86_64" $?
 elif [ "$(uname -m)" = "arm64" ]; then
     say "  [--]   Rosetta is not installed, so the Intel half was not run here (softwareupdate --install-rosetta adds it)"
 fi
@@ -108,22 +110,45 @@ fi
 
 # ---------------------------------------------------------------------------------------------------------------
 step "CLAP validator (skill: validate-clap)"
-CV="$(find "$CACHE/tools/clap-validator" -type f -name clap-validator -perm -u+x 2>/dev/null | head -1)"
+CVDIR="$CACHE/tools/clap-validator"
+DLLOG="$OUT/clap-validator-download.txt"
+: > "$DLLOG"
+CV="$(find "$CVDIR" -type f -name clap-validator -perm -u+x 2>/dev/null | head -1)"
 if [ -z "$CV" ]; then
-    url="$(curl -fsSL https://api.github.com/repos/free-audio/clap-validator/releases/latest 2>/dev/null | grep -o '"browser_download_url": *"[^"]*' | sed 's/.*"//' | grep -iE 'mac|darwin|apple' | head -1)"
+    rm -rf "$CVDIR"; mkdir -p "$CVDIR"
+    urls="$(curl -fsSL https://api.github.com/repos/free-audio/clap-validator/releases/latest 2>>"$DLLOG" | grep -o '"browser_download_url": *"[^"]*' | sed 's/.*"//')"
+    { echo "release assets:"; echo "$urls"; } >> "$DLLOG"
+    url="$(echo "$urls" | grep -iE 'mac|darwin|apple|universal' | grep -viE 'sha|sig|\.txt$' | head -1)"
     if [ -n "$url" ]; then
-        mkdir -p "$CACHE/tools/clap-validator"
-        curl -fsSL -o "$CACHE/tools/clap-validator/dl" "$url"
-        (cd "$CACHE/tools/clap-validator" && { tar xzf dl 2>/dev/null || unzip -qo dl 2>/dev/null; })
-        xattr -dr com.apple.quarantine "$CACHE/tools/clap-validator" 2>/dev/null
-        CV="$(find "$CACHE/tools/clap-validator" -type f -name clap-validator 2>/dev/null | head -1)"
+        echo "downloading $url" >> "$DLLOG"
+        curl -fsSL -o "$CVDIR/download" "$url" 2>>"$DLLOG"
+        case "$url" in
+            *.dmg)
+                mnt="$(hdiutil attach -nobrowse -readonly "$CVDIR/download" 2>>"$DLLOG" | tail -1 | awk -F'\t' '{print $NF}')"
+                if [ -n "$mnt" ]; then find "$mnt" -type f -name clap-validator -exec cp {} "$CVDIR/" \; ; hdiutil detach "$mnt" -quiet; fi ;;
+            *.zip) (cd "$CVDIR" && unzip -qo download) >> "$DLLOG" 2>&1 ;;
+            *) (cd "$CVDIR" && tar xzf download) >> "$DLLOG" 2>&1 ;;
+        esac
+        for t in "$CVDIR"/*.tar.gz "$CVDIR"/*.tgz; do [ -f "$t" ] && (cd "$CVDIR" && tar xzf "$t") >> "$DLLOG" 2>&1; done
+        xattr -dr com.apple.quarantine "$CVDIR" 2>/dev/null
+        CV="$(find "$CVDIR" -type f -name clap-validator 2>/dev/null | head -1)"
         [ -n "$CV" ] && chmod +x "$CV"
     fi
+    if [ -z "$CV" ]; then # no release binary: build it with Rust, if this Mac has it (a few minutes, once)
+        CARGO="$(command -v cargo 2>/dev/null)"
+        [ -z "$CARGO" ] && [ -x "$HOME/.cargo/bin/cargo" ] && CARGO="$HOME/.cargo/bin/cargo"
+        if [ -n "$CARGO" ]; then
+            say "  building clap-validator with Rust (a few minutes, only this once)"
+            "$CARGO" install clap-validator --locked --root "$CVDIR/cargo" >> "$DLLOG" 2>&1
+            CV="$(find "$CVDIR/cargo/bin" -type f -name clap-validator 2>/dev/null | head -1)"
+        fi
+    fi
 fi
-if [ -z "$CV" ]; then say "  [!!]   could not get clap-validator (needs the internet once)"; fails=$((fails + 1))
+if [ -z "$CV" ]; then say "  [!!]   could not get clap-validator (see clap-validator-download.txt)"; fails=$((fails + 1))
 else
+    say "  $CV ($("$CV" --version 2>/dev/null))"
     "$CV" validate "$CLAP" > "$OUT/clap-validator.txt" 2>&1
-    res "clap-validator" $? "($(grep -E 'tests run' "$OUT/clap-validator.txt" | tail -1))"
+    res "clap-validator" $? "($(grep -iE 'tests run|passed|failed' "$OUT/clap-validator.txt" | tail -1))"
 fi
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -68,7 +68,7 @@ static constexpr bool kCountsAllocs = false;
 
 // block times: this thread's own CPU time where the system has it (a shared or busy machine pausing the test does not
 // count against the plugin), else the wall clock
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 #include <time.h>
 static double cpuNow() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec; }
 #else
