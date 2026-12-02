@@ -636,6 +636,121 @@ int main(int argc, char **argv)
             }
     }
 
+    // ---- 12 (on its own: "c"): which setting changes are expensive, from many random states (each change timed alone,
+    // the block it lands in and the next three; 128 samples at 48 kHz). Prints the worst per setting.
+    if (only.find('c') != std::string::npos)
+    {
+        std::vector<double> worstOf(sound.size(), 0.0);
+        std::vector<std::string> worstWhere(sound.size());
+        const double bs = 128 / 48000.0;
+        for (int st = 0; st < 24; ++st)
+        {
+            Rng r{(uint64_t)st * 104729ull + 3};
+            Inst I;
+            I.open(48000, 128);
+            I.send("preset factory " + std::to_string(st % 17));
+            {
+                EventList ev;
+                for (auto &pi : sound) if (r.u() < 0.5) ev.param(0, pi.id, randValue(pi, r));
+                I.block(128, [&](long i) { return plucks(i, I.sr); }, &ev);
+            }
+            I.run(48000, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            for (size_t k = 0; k < sound.size(); ++k)
+            {
+                const auto &pi = sound[k];
+                double old = 0;
+                I.params->get_value(I.p, pi.id, &old);
+                EventList ev;
+                ev.param(0, pi.id, randValue(pi, r));
+                I.worstSec = 0;
+                I.block(128, [&](long i) { return plucks(i % 192000, I.sr); }, &ev);
+                I.run(128 * 3, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+                if (I.worstSec > worstOf[k]) worstOf[k] = I.worstSec, worstWhere[k] = fmt("state %d", st);
+                EventList back;
+                back.param(0, pi.id, old);
+                I.block(128, [&](long i) { return plucks(i % 192000, I.sr); }, &back);
+            }
+            I.close();
+        }
+        std::vector<size_t> idx(sound.size());
+        for (size_t k = 0; k < idx.size(); ++k) idx[k] = k;
+        std::sort(idx.begin(), idx.end(), [&](size_t a, size_t b) { return worstOf[a] > worstOf[b]; });
+        for (size_t q = 0; q < 25; ++q)
+            std::printf("--    %6.0f %%  %s (%s)\n", 100 * worstOf[idx[q]] / bs, sound[idx[q]].name, worstWhere[idx[q]].c_str());
+    }
+
+    // ---- 13 (on its own: "d"): the random states of 12, steady (nothing changing): mean, 99.9th and worst block,
+    // and the settings of the heaviest one
+    if (only.find('d') != std::string::npos)
+    {
+        const double bs = 128 / 48000.0;
+        for (int st = 0; st < 24; ++st)
+        {
+            Rng r{(uint64_t)st * 104729ull + 3};
+            Inst I;
+            I.open(48000, 128);
+            I.send("preset factory " + std::to_string(st % 17));
+            std::vector<std::pair<std::string, double>> set;
+            {
+                EventList ev;
+                for (auto &pi : sound) if (r.u() < 0.5) { const double v = randValue(pi, r); ev.param(0, pi.id, v); set.push_back({pi.name, v}); }
+                I.block(128, [&](long i) { return plucks(i, I.sr); }, &ev);
+            }
+            I.run(48000, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            I.timeBlocks = true;
+            I.run(48000 * 6, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            std::vector<double> v = I.blockSec;
+            std::sort(v.begin(), v.end());
+            double mean = 0;
+            for (double x : v) mean += x;
+            mean /= (double)v.size();
+            std::printf("--    state %2d (preset %2d): mean %5.1f %%  99.9th %5.1f %%  worst %5.1f %%\n", st, st % 17, 100 * mean / bs, 100 * v[v.size() * 999 / 1000] / bs, 100 * v.back() / bs);
+            if (only.find('v') != std::string::npos && v.back() / bs > 0.7)
+                for (auto &kv : set) std::printf("          %s = %.3f\n", kv.first.c_str(), kv.second);
+            I.close();
+        }
+    }
+
+    // ---- 14 (on its own: "e", with a state number after it, e.g. e12): which settings of that random state make its
+    // heavy blocks (bisects: drops halves of the settings while the worst block stays heavy)
+    if (only.find('e') != std::string::npos)
+    {
+        const int st = std::atoi(only.c_str() + only.find('e') + 1);
+        const double bs = 128 / 48000.0;
+        Rng r{(uint64_t)st * 104729ull + 3};
+        std::vector<std::pair<const clap_param_info_t *, double>> set;
+        for (auto &pi : sound) if (r.u() < 0.5) set.push_back({&pi, randValue(pi, r)});
+        auto worstWith = [&](const std::vector<bool> &use) {
+            Inst I;
+            I.open(48000, 128);
+            I.send("preset factory " + std::to_string(st % 17));
+            EventList ev;
+            for (size_t k = 0; k < set.size(); ++k) if (use[k]) ev.param(0, set[k].first->id, set[k].second);
+            I.block(128, [&](long i) { return plucks(i, I.sr); }, &ev);
+            I.run(48000, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            I.timeBlocks = true;
+            I.run(48000 * 4, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            double w = 0;
+            for (double x : I.blockSec) w = std::max(w, x);
+            I.close();
+            return w / bs;
+        };
+        std::vector<bool> use(set.size(), true);
+        const double all = worstWith(use);
+        std::printf("--    state %d: worst %.0f %% with all %zu settings\n", st, 100 * all, set.size());
+        for (size_t g = set.size() / 2; g >= 1; g /= 2)
+            for (size_t a = 0; a < set.size(); a += g)
+            {
+                std::vector<bool> u = use;
+                bool any = false;
+                for (size_t k = a; k < std::min(set.size(), a + g); ++k) if (u[k]) u[k] = false, any = true;
+                if (!any) continue;
+                if (worstWith(u) > 0.6 * all) use = u;
+            }
+        std::printf("--    the settings that make it heavy (worst %.0f %% with only these, %.0f %% with none):\n", 100 * worstWith(use), 100 * worstWith(std::vector<bool>(set.size(), false)));
+        for (size_t k = 0; k < set.size(); ++k) if (use[k]) std::printf("--       %s = %.4g\n", set[k].first->name, set[k].second);
+    }
+
     // ---- 8: two writers to the host's event queue
     if (want(8))
     {

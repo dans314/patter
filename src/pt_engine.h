@@ -659,18 +659,32 @@ class Engine
             const float f = (float)(p - (double)i), x0 = at(buf, i);
             return x0 + f * (at(buf, i + 1) - x0);
         };
+        // v0.4.8: the search steps in time, not samples: at 96 or 192 kHz it looks at the same moments as at 48 kHz
+        // (both the window and the grain grow with the rate, so a sample-step search cost 16x as much at 192 kHz)
+        const int q = std::max(1, (int)std::lround(sampleRate / 48000.0));
+        // v0.4.9: the old grain's samples are the same for every offset tried: read them once (they were read again for
+        // each of up to 361 offsets; a long Grain on a pattern with many taps cost 2x a 128-sample block). Same values,
+        // same order of sums: the same result. If the old grain is silent every offset scores 0 and the first one wins.
+        const int s2 = 2 * q, nA = (K + s2 - 1) / s2;
+        const bool cached = nA <= kSeamMax;
+        if (cached)
+        {
+            bool any = false;
+            for (int m = 0; m < nA; ++m)
+                seamA[(size_t)m] = lin(oldPos + rOld * (m * s2)), any = any || seamA[(size_t)m] != 0.f;
+            if (!any)
+                return (double)lo;
+        }
         auto score = [&](int dl, int stride) {
             double c = 0, e = 1e-9;
-            for (int k = 0; k < K; k += stride)
+            const int step = stride / s2;
+            for (int k = 0, m = 0; k < K; k += stride, m += step)
             {
-                const float a = lin(oldPos + rOld * k), b = lin(newBase + dl + rNew * k); // between samples: the old grain sits on a fraction
+                const float a = cached ? seamA[(size_t)m] : lin(oldPos + rOld * k), b = lin(newBase + dl + rNew * k); // between samples: the old grain sits on a fraction
                 c += (double)a * b, e += (double)b * b;
             }
             return c / std::sqrt(e);
         };
-        // v0.4.8: the search steps in time, not samples: at 96 or 192 kHz it looks at the same moments as at 48 kHz
-        // (both the window and the grain grow with the rate, so a sample-step search cost 16x as much at 192 kHz)
-        const int q = std::max(1, (int)std::lround(sampleRate / 48000.0));
         int best = 0;
         double bs = -1e30;
         for (int dl = lo; dl <= hi; dl += 4 * q)
@@ -2161,6 +2175,8 @@ class Engine
     float morph{1}, morphStep{0};
     bool needInit{true}, patternEdited{false};
     int64_t bufFrom{0}; // v0.4.9: the main buffer reads as silence before this (a Clear)
+    static constexpr int kSeamMax = 4096;
+    mutable std::array<float, kSeamMax> seamA{}; // v0.4.9: alignSeam's reading of the old grain
     std::array<Pub, kAllSlots> pub{};
     std::array<PatternData, kAllSlots> pats{};
     HostTime host{};
