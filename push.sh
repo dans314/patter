@@ -38,5 +38,21 @@ if ! git remote get-url origin >/dev/null 2>&1; then
     exit 1
   fi
 fi
-git push -u origin "$BRANCH"
-echo "Pushed to $(git remote get-url origin) ($BRANCH)."
+# git signs in to GitHub with the GitHub CLI's login, if you have it (a GitHub password alone is refused)
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then gh auth setup-git >/dev/null 2>&1 || true; fi
+if git push -u origin "$BRANCH"; then
+  echo "Pushed to $(git remote get-url origin) ($BRANCH)."
+else
+  echo ""
+  echo "The push did not go through (your work is saved here, in git; nothing is lost)."
+  if ! command -v gh >/dev/null 2>&1; then
+    echo "Easiest fix: install the GitHub CLI and sign in, then push again:"
+    echo "  brew install gh && gh auth login     (pick GitHub.com, HTTPS, and 'Login with a web browser')"
+  elif ! gh auth status >/dev/null 2>&1; then
+    echo "Sign in to GitHub, then push again:   gh auth login"
+  else
+    echo "GitHub refused it: read the lines just above. If it says 'rejected' or 'fetch first', GitHub has"
+    echo "commits this folder doesn't: run  git pull --rebase origin $BRANCH  then push again."
+  fi
+  exit 1
+fi
