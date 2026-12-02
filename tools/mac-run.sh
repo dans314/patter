@@ -14,6 +14,8 @@ VER="$(sed -n 's/^project(Patter VERSION \([0-9.]*\).*/\1/p' "$SRC/CMakeLists.tx
 bash "$SRC/tools/test-mac.sh" "$PATTER"
 status=$?
 cd "$PATTER" || exit 1
+# a drive that keeps macOS metadata in "._" files puts them beside git's packs too; git then prints errors about them
+find .git/objects -name '._*' -type f -delete 2>/dev/null
 
 pushed=1
 echo

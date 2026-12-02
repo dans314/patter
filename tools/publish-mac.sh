@@ -19,6 +19,7 @@ if ! git diff --quiet; then
   git diff --stat | sed 's/^/  /'
   git commit -qam "Local changes before v$VER" || { echo "Could not commit them: nothing was published."; exit 1; }
 fi
+find .git/objects -name '._*' -type f -delete 2>/dev/null # macOS metadata files beside git's packs (see mac-run.sh)
 if ! git merge --no-edit "$BR"; then
   git merge --abort 2>/dev/null
   echo "The merge of $BR did not go through: main is as it was, nothing was published."
@@ -29,6 +30,7 @@ cp "$ZIP" downloads/
 git add "downloads/Patter-v$VER-mac.zip"
 git commit -qm "Mac download v$VER" || true
 
+find .git/objects -name '._*' -type f -delete 2>/dev/null
 if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then gh auth setup-git >/dev/null 2>&1 || true; fi
 if git push -u origin main; then
   echo
