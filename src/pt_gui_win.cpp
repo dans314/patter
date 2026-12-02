@@ -74,7 +74,25 @@ std::wstring dataFolder()
     return dir;
 }
 
-const wchar_t *kClass = L"PatterWebHost";
+// v0.4.9: the window class belongs to this DLL (its own instance handle) under a name unique to this loaded copy, and is
+// unregistered when Patter's last window closes. It was registered under the host's .exe with one fixed name and never
+// unregistered: with the CLAP and the VST3 loaded together, or after a host unloaded and reloaded Patter (a rescan), the
+// class could point at the other copy's code, or at code that was no longer loaded.
+HINSTANCE selfModule()
+{
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&selfModule), &m);
+    return m;
+}
+const wchar_t *className()
+{
+    static wchar_t name[64] = {0};
+    if (!name[0])
+        swprintf(name, 64, L"PatterWebHost_%p", (void *)selfModule());
+    return name;
+}
+bool classRegistered = false;
+int liveWindows = 0;
 
 LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -124,17 +142,20 @@ LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
 void registerClass()
 {
-    static bool done = false;
-    if (done)
+    if (classRegistered)
         return;
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = wndProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
+    wc.hInstance = selfModule();
     wc.hCursor = LoadCursorW(nullptr, (LPCWSTR)IDC_ARROW);
-    wc.lpszClassName = kClass;
-    RegisterClassExW(&wc);
-    done = true;
+    wc.lpszClassName = className();
+    classRegistered = RegisterClassExW(&wc) != 0 || GetLastError() == ERROR_CLASS_ALREADY_EXISTS;
+}
+void unregisterClassIfUnused()
+{
+    if (classRegistered && liveWindows == 0 && UnregisterClassW(className(), selfModule()))
+        classRegistered = false;
 }
 
 void startWebView(WinGui *g)
@@ -228,10 +249,11 @@ bool setParent(void *gui, void *parent)
         return false;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); // the host's UI thread usually has COM already
     registerClass();
-    g->hwnd = CreateWindowExW(0, kClass, L"Patter", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, g->w, g->h,
-                              (HWND)parent, nullptr, GetModuleHandleW(nullptr), nullptr);
+    g->hwnd = CreateWindowExW(0, className(), L"Patter", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0, 0, g->w, g->h,
+                              (HWND)parent, nullptr, selfModule(), nullptr);
     if (!g->hwnd)
         return false;
+    ++liveWindows;
     SetWindowLongPtrW(g->hwnd, GWLP_USERDATA, (LONG_PTR)g);
     startWebView(g);
     return true;
@@ -275,6 +297,10 @@ void destroy(void *gui)
     {
         SetWindowLongPtrW(g->hwnd, GWLP_USERDATA, 0);
         DestroyWindow(g->hwnd);
+        g->hwnd = nullptr;
+        if (liveWindows > 0)
+            --liveWindows;
+        unregisterClassIfUnused();
     }
     // callbacks still in flight hold a pointer to g; it is leaked on purpose (a few bytes) rather than freed under them
 }
