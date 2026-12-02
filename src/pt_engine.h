@@ -747,7 +747,10 @@ class Engine
             if ((sq & 1u) == 0 && sq != p.taken)
             {
                 PatternData copy = p.data;
-                if (p.seq.load(std::memory_order_acquire) == sq)
+                // v0.4.9: the copy's reads must finish before the second look at seq (an acquire load does not stop
+                // earlier reads moving after it: on ARM, Apple Silicon, a half-written pattern could pass the check)
+                std::atomic_thread_fence(std::memory_order_acquire);
+                if (p.seq.load(std::memory_order_relaxed) == sq)
                 {
                     p.taken = sq;
                     pats[(size_t)s] = copy;
