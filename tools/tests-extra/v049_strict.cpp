@@ -751,6 +751,39 @@ int main(int argc, char **argv)
         for (size_t k = 0; k < set.size(); ++k) if (use[k]) std::printf("--       %s = %.4g\n", set[k].first->name, set[k].second);
     }
 
+    // ---- 15 (on its own: "f"): every random state of 13 with Mix automated (a value every block): mean and worst
+    if (only.find('f') != std::string::npos)
+    {
+        const double bs = 128 / 48000.0;
+        clap_id mixId = 0;
+        for (auto &pi : ps) if (!std::strcmp(pi.name, "Mix")) mixId = pi.id;
+        for (int st = 0; st < 24; ++st)
+        {
+            Rng r{(uint64_t)st * 104729ull + 3};
+            Inst I;
+            I.open(48000, 128);
+            I.send("preset factory " + std::to_string(st % 17));
+            {
+                EventList ev;
+                for (auto &pi : sound) if (r.u() < 0.5) ev.param(0, pi.id, randValue(pi, r));
+                I.block(128, [&](long i) { return plucks(i, I.sr); }, &ev);
+            }
+            I.run(48000, 128, [&](long i) { return plucks(i % 192000, I.sr); });
+            I.timeBlocks = true;
+            for (int b = 0; b < 2000; ++b)
+            {
+                EventList ev;
+                ev.param(0, mixId, 0.3 + 0.2 * std::sin(b * 0.01));
+                I.block(128, [&](long i) { return plucks(i % 192000, I.sr); }, &ev);
+            }
+            double mean = 0, worst = 0;
+            for (double x : I.blockSec) mean += x, worst = std::max(worst, x);
+            mean /= (double)I.blockSec.size();
+            std::printf("--    state %2d, Mix automated: mean %5.1f %%  worst %5.1f %%\n", st, 100 * mean / bs, 100 * worst / bs);
+            I.close();
+        }
+    }
+
     // ---- 8: two writers to the host's event queue
     if (want(8))
     {
