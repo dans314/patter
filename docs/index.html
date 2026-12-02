@@ -144,12 +144,12 @@
         </h1>
         <p class="lede">A tap delay that rains melodies. Every echo has its own pitch, so one note comes back as a tune.</p>
         <div class="downloads">
-          <a class="dl" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-mac.zip">
-            <strong>Download for Mac</strong><small>macOS 11+, CLAP, VST3 and AU</small></a>
-          <a class="dl alt" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-windows.zip">
+          <a class="dl" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.9-mac.zip">
+            <strong>Download for Mac</strong><small>macOS 11+, Apple Silicon and Intel, CLAP and VST3</small></a>
+          <a class="dl alt" href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.9-windows.zip">
             <strong>Download for Windows</strong><small>Windows 10 and 11, CLAP and VST3</small></a>
         </div>
-        <p class="fine">Free and open source (GPL v3). Version 0.4.8 is a test build, so please tell us what you hear.</p>
+        <p class="fine">Free and open source (GPL v3). Version 0.4.9 is a test build, so please tell us what you hear.</p>
       </div>
       <img class="shot" src="images/window.jpg" width="1280" height="940" alt="Patter's window with the preset Dorian Steps: eight drops climbing a D Dorian scale, the Echoes, Pitch and Tap cards, the Filter row and the Character page">
     </header>
@@ -209,18 +209,16 @@
   <div class="wrap">
     <h2>Get started</h2>
     <ol class="steps">
-      <li><h3>Download</h3><p>Pick <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-mac.zip">Mac</a> or <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.8-windows.zip">Windows</a> and unzip it.</p></li>
+      <li><h3>Download</h3><p>Pick <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.9-mac.zip">Mac</a> or <a href="https://github.com/dans314/patter/raw/main/downloads/Patter-v0.4.9-windows.zip">Windows</a> and unzip it.</p></li>
       <li><h3>Install</h3><p>Mac: open Terminal and paste this. It copies the plugins into place and lets macOS load them:</p>
-<pre><code>cd ~/Downloads/Patter-v0.4.8-mac &amp;&amp; \
-mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} &amp;&amp; \
+<pre><code>cd ~/Downloads/Patter-v0.4.9-mac &amp;&amp; \
+mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3} &amp;&amp; \
 cp -R Patter.clap ~/Library/Audio/Plug-Ins/CLAP/ &amp;&amp; \
 cp -R Patter.vst3 ~/Library/Audio/Plug-Ins/VST3/ &amp;&amp; \
-cp -R Patter.component ~/Library/Audio/Plug-Ins/Components/ &amp;&amp; \
 xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Patter.clap \
-  ~/Library/Audio/Plug-Ins/VST3/Patter.vst3 \
-  ~/Library/Audio/Plug-Ins/Components/Patter.component</code></pre>
+  ~/Library/Audio/Plug-Ins/VST3/Patter.vst3</code></pre>
         <p>Windows: copy <code>Patter.clap</code> into <code>C:\Program Files\Common Files\CLAP</code> and the <code>Patter.vst3</code> folder into <code>C:\Program Files\Common Files\VST3</code>.</p></li>
-      <li><h3>Play</h3><p>Rescan plug-ins in your DAW, add Patter to a synth or vocal, and play one short note. The footer should read v0.4.8.</p></li>
+      <li><h3>Play</h3><p>Rescan plug-ins in your DAW, add Patter to a synth or vocal, and play one short note. The footer should read v0.4.9.</p></li>
     </ol>
     <div class="docs">
       <a href="https://github.com/dans314/patter/blob/main/docs/QUICKSTART.md">Read the quick start</a>

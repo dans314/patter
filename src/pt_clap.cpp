@@ -37,7 +37,7 @@ using namespace patter;
 
 namespace
 {
-inline const char *pluginVersion() { return "0.4.8"; }
+inline const char *pluginVersion() { return "0.4.9"; }
 static constexpr int stateVersion = 10; // "PATTER 3"; every later version migrates the ones before it (see migrateState)
 
 struct ScopedNoDenormals // very small numbers slow processors down badly; treat them as zero while processing
@@ -435,6 +435,14 @@ const std::unordered_map<clap_id, int> &paramIndex()
     return m;
 }
 bool isStepped(Kind k) { return k == kToggle || k == kInt || k == kEnum || k == kNote; }
+// v0.4.9: a value as stored: in range, and a whole step for a stepped setting. clap-wrapper turns a VST3 host's value for
+// a stepped setting into, say, 5.5 (unrounded) but reports 5.5 back to the host as 5 (floor); Patter played and showed 6
+// (it rounds), so after a reload the host showed, and sent back, the step below. Stored whole, all three agree.
+inline double storedValue(const ParamDef &d, double v)
+{
+    v = std::clamp(v, d.min, d.max);
+    return isStepped(d.kind) ? std::round(v) : v;
+}
 // the parameters a tap can lock, in LockId order
 static const clap_id lockParam[numLocks] = {idTranspose, idDepth, idDriveAmt, idBits, idGritRate, idGritMix, idFCutoff, idFReso, idFMorph, idFSend, idFMix, idSway};
 bool isLog(Kind k) { return k == kHz || k == kRate || k == kMs; }
@@ -547,6 +555,15 @@ bool textValue(const ParamDef &d, const char *text, double &out)
 }
 
 // ---------------------------------------------------------------------------
+// v0.4.9: true while this thread is inside process() or params flush (the audio side); push() picks its queue by it
+static thread_local bool tAudioSide = false;
+struct AudioSide
+{
+    bool was;
+    AudioSide() : was(tAudioSide) { tAudioSide = true; }
+    ~AudioSide() { tAudioSide = was; }
+};
+
 struct Plugin
 {
     clap_plugin_t clap{};
@@ -703,11 +720,17 @@ struct Plugin
     struct GuiBridge;
     GuiBridge *bridge{nullptr};
     std::string presetName;
-    // changes made in the window, on their way to the host
+    // changes on their way to the host. v0.4.9: one queue per writer, so each has one writer and one reader: the window
+    // (main thread) and the audio side (process and flush: Clear springing back, MIDI Learn). One shared queue could lose
+    // or tear an event when both wrote at once (a lost gesture end leaves a host's automation recording stuck).
     struct GuiEvent { uint16_t type; clap_id id; double value; };
-    static constexpr size_t qSize = 1024;
-    GuiEvent q[qSize];
-    std::atomic<size_t> qHead{0}, qTail{0};
+    struct Ring
+    {
+        static constexpr size_t size = 1024;
+        GuiEvent q[size];
+        std::atomic<size_t> head{0}, tail{0};
+    };
+    Ring qMain, qAudio;
 
     Plugin()
     {
@@ -724,6 +747,10 @@ struct Plugin
             snapIdx.push_back(indexOf(id));
         snapFrom.assign(snapN(), 0.f), snapTo.assign(snapN(), 0.f);
         defaultPatterns();
+        // v0.4.9: the drawn LFO curves start as the default (they were empty until activate, so a state saved before
+        // activation said "no points", which loads as the default: saved again, a different state)
+        for (auto &c : curves)
+            c = defaultCurve();
     }
     ~Plugin() { delete engine; }
     void defaultPatterns()
@@ -938,7 +965,7 @@ struct Plugin
         if (i < 0)
             return;
         const auto &d = paramDefs()[(size_t)i];
-        v = std::clamp(v, d.min, d.max);
+        v = storedValue(d, v);
         value[(size_t)i].store((float)v, std::memory_order_relaxed);
         dirty.store(true, std::memory_order_relaxed);
         if (toHost)
@@ -1132,18 +1159,24 @@ struct Plugin
 
     void push(uint16_t type, clap_id id, double v)
     {
-        size_t h = qHead.load(std::memory_order_relaxed), n = (h + 1) % qSize;
-        if (n == qTail.load(std::memory_order_acquire))
+        Ring &r = tAudioSide ? qAudio : qMain;
+        size_t h = r.head.load(std::memory_order_relaxed), n = (h + 1) % Ring::size;
+        if (n == r.tail.load(std::memory_order_acquire))
             return;
-        q[h] = {type, id, v};
-        qHead.store(n, std::memory_order_release);
+        r.q[h] = {type, id, v};
+        r.head.store(n, std::memory_order_release);
     }
     void sendGuiEvents(const clap_output_events_t *out)
     {
-        size_t t = qTail.load(std::memory_order_relaxed);
-        while (t != qHead.load(std::memory_order_acquire))
+        drain(qMain, out);
+        drain(qAudio, out);
+    }
+    static void drain(Ring &r, const clap_output_events_t *out)
+    {
+        size_t t = r.tail.load(std::memory_order_relaxed);
+        while (t != r.head.load(std::memory_order_acquire))
         {
-            const auto &e = q[t];
+            const auto &e = r.q[t];
             if (out)
             {
                 if (e.type == 0)
@@ -1161,9 +1194,9 @@ struct Plugin
                     out->try_push(out, &ev.header);
                 }
             }
-            t = (t + 1) % qSize;
+            t = (t + 1) % Ring::size;
         }
-        qTail.store(t, std::memory_order_release);
+        r.tail.store(t, std::memory_order_release);
     }
     // MIDI Learn writes a parameter as a 0..1 position
     float pos01(int i) const
@@ -1241,7 +1274,7 @@ struct Plugin
             if (i < 0)
                 return;
             const auto &d = paramDefs()[(size_t)i];
-            value[(size_t)i].store((float)std::clamp(e->value, d.min, d.max), std::memory_order_relaxed);
+            value[(size_t)i].store((float)storedValue(d, e->value), std::memory_order_relaxed);
             if (snapOvOn && snapCur >= 0)
                 snapHold(i);
             dirty.store(true, std::memory_order_relaxed);
@@ -1582,7 +1615,7 @@ static bool loadStateText(Plugin *pl, const std::string &s, bool params = true)
             {
                 const int i = pl->indexOf((clap_id)id);
                 if (i >= 0)
-                    pl->value[(size_t)i].store((float)std::clamp(v, d[(size_t)i].min, d[(size_t)i].max), std::memory_order_relaxed);
+                    pl->value[(size_t)i].store((float)storedValue(d[(size_t)i], v), std::memory_order_relaxed);
             }
         }
     }
@@ -1658,7 +1691,14 @@ bool stateLoad(const clap_plugin_t *p, const clap_istream_t *stream)
         if (s.size() > (1u << 21))
             return false;
     }
-    return loadStateText(self(p), s);
+    auto *pl = self(p);
+    if (!loadStateText(pl, s))
+        return false;
+    // v0.4.9: the host re-reads every value. Without this a VST3 host (through clap-wrapper) kept showing the values from
+    // before the load, and sent them back on the next automation or parameter-list touch, undoing the project's settings.
+    if (pl->hostParams && pl->hostParams->rescan)
+        pl->hostParams->rescan(pl->host, CLAP_PARAM_RESCAN_VALUES | CLAP_PARAM_RESCAN_TEXT);
+    return true;
 }
 const clap_plugin_state_t extState = {stateSave, stateLoad};
 
@@ -2075,6 +2115,11 @@ bool paramsInfo(const clap_plugin_t *, uint32_t index, clap_param_info_t *info)
         info->flags |= CLAP_PARAM_IS_STEPPED | (d.kind == kEnum ? CLAP_PARAM_IS_ENUM : 0);
     else
         info->flags |= CLAP_PARAM_IS_MODULATABLE;
+    // v0.4.9: MIDI Record arms a recording (the next notes become the pattern). It is not saved (a project reopened
+    // armed would let the first note played overwrite the pattern), so it is not offered to the host either: hidden
+    // and not automatable. The window's Rec button and Patter's MIDI Learn still work.
+    if (d.id == idMidiRec)
+        info->flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_HIDDEN;
     std::snprintf(info->name, sizeof(info->name), "%s", d.name.c_str());
     std::snprintf(info->module, sizeof(info->module), "%s", d.module.c_str());
     info->min_value = d.min, info->max_value = d.max, info->default_value = d.def;
@@ -2104,10 +2149,20 @@ bool paramsTextToValue(const clap_plugin_t *p, clap_id id, const char *text, dou
 void paramsFlush(const clap_plugin_t *p, const clap_input_events_t *in, const clap_output_events_t *out)
 {
     auto *pl = self(p);
+    AudioSide side;
     pl->sendGuiEvents(out);
     const uint32_t n = in ? in->size(in) : 0;
     for (uint32_t i = 0; i < n; ++i)
         pl->handleEvent(in->get(in, i), 0);
+    // v0.4.9: Clear springs back here as it does in process (it empties the echoes and returns to Off), so a value the
+    // host sets by flush (while not processing) ends where the same value sent through process ends
+    if (pl->val(idClear) >= 0.5f)
+    {
+        pl->engine->requestClear();
+        pl->setValue(idClear, 0, true);
+        pl->clearWas = false;
+    }
+    pl->sendGuiEvents(out);
 }
 const clap_plugin_params_t extParams = {paramsCount, paramsInfo, paramsValue, paramsValueToText, paramsTextToValue, paramsFlush};
 
@@ -2147,6 +2202,11 @@ const clap_plugin_note_ports_t extNotePorts = {notePortsCount, notePortsGet};
 // no latency: every tap reads at least 64 samples behind the write head (Smooth's latency is taken off its delay)
 uint32_t latencyGet(const clap_plugin_t *) { return 0; }
 const clap_plugin_latency_t extLatency = {latencyGet};
+// v0.4.9: the tail. Echoes can last for ever (Feedback up to 110 %, Freeze, Climb, the Resonator), so it is infinite, and it
+// never changes: the host is never told it changed (through clap-wrapper a VST3 host would restart the plugin, clearing the
+// echoes). Without it the VST3 reported no tail at all, and hosts that pause quiet plugins could cut the echoes off.
+uint32_t tailGet(const clap_plugin_t *) { return UINT32_MAX; }
+const clap_plugin_tail_t extTail = {tailGet};
 
 // ----- the plugin itself
 bool plInit(const clap_plugin_t *p)
@@ -2188,6 +2248,7 @@ clap_process_status plProcess(const clap_plugin_t *p, const clap_process_t *proc
 {
     auto *pl = self(p);
     ScopedNoDenormals noDenormals;
+    AudioSide side;
     const uint32_t frames = proc->frames_count;
     const float *inL = nullptr, *inR = nullptr;
     if (proc->audio_inputs_count > 0 && proc->audio_inputs[0].data32 && proc->audio_inputs[0].channel_count > 0)
@@ -2943,6 +3004,8 @@ const void *plExtension(const clap_plugin_t *, const char *id)
         return &extPorts;
     if (!std::strcmp(id, CLAP_EXT_LATENCY))
         return &extLatency;
+    if (!std::strcmp(id, CLAP_EXT_TAIL))
+        return &extTail;
     if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS))
         return &extNotePorts;
     if (!std::strcmp(id, CLAP_EXT_GUI) && tcgui::available())
@@ -2955,7 +3018,7 @@ void plMainThread(const clap_plugin_t *p) { self(p)->takeRecording(); }
 
 const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_DELAY, CLAP_PLUGIN_FEATURE_PITCH_SHIFTER, CLAP_PLUGIN_FEATURE_STEREO, nullptr};
 const clap_plugin_descriptor_t descriptor = {
-    CLAP_VERSION_INIT, "com.otiskanno.patter", "Patter", "Otis Kanno", "", "", "", "0.4.8",
+    CLAP_VERSION_INIT, "com.otiskanno.patter", "Patter", "Otis Kanno", "", "", "", "0.4.9",
     "A tap delay for melodies: up to 32 taps, each with its own pitch (Crisp, Smooth or Spectral), level, pan, filter, length, chance and condition.",
     features,
 };

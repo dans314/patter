@@ -1,11 +1,11 @@
-Patter v0.4.8 (test build) - Windows 10 / 11, 64-bit: CLAP and VST3
+Patter v0.4.9 (test build) - Windows 10 / 11, 64-bit: CLAP and VST3
 
 1. Unzip this folder.
 2. Copy  Patter.clap   into  C:\Program Files\Common Files\CLAP\
    Copy the folder  Patter.vst3  into  C:\Program Files\Common Files\VST3\
    (Create the CLAP folder if it isn't there. Windows asks for administrator permission: click Continue.)
 3. In your host, rescan plug-ins (Bitwig: Settings > Locations), then add Patter (CLAP).
-   The top of the window shows "v0.4.8".
+   The top of the window shows "v0.4.9".
 
 The window needs the Microsoft Edge WebView2 Runtime. Windows 11 has it, and so do most
 up-to-date Windows 10 PCs. If Patter's window shows a message about it instead, install the

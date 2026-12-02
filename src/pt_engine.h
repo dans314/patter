@@ -376,13 +376,18 @@ class Engine
         {
             l.buf.assign(n, 0.f);
             l.st = std::make_unique<signalsmith::stretch::SignalsmithStretch<float>>();
-            l.st->presetDefault(1, (float)sr);
+            // v0.4.9: split computation spreads each 30 ms interval's spectral work across the interval (Glass Choir at 64-sample
+            // blocks: worst block 151 % -> 19 %); it adds one interval (30 ms) of latency, taken off each Smooth tap's delay as
+            // before, so a Smooth tap needs 150 ms (was 120 ms). The output is otherwise the same.
+            l.st->presetDefault(1, (float)sr, true);
             l.latency = l.st->inputLatency() + l.st->outputLatency();
             l.in.assign(kCtl, 0.f), l.out.assign(kCtl, 0.f);
         }
         for (auto &sl : spec)
             sl.prepare(sr, n);
-        SpecLane::snapToScaleFn = snapToScale;
+        if (SpecLane::snapToScaleFn != snapToScale) // v0.4.9: written once, by the first prepare, before any lane runs
+            SpecLane::snapToScaleFn = snapToScale;
+        (void)shapeTables(), (void)HalfBand::even(); // v0.4.9: the shared tables are built here, not on the audio thread
         {
             int rn = 1;
             while (rn < (int)(sr / 25.0) + 8)
@@ -415,17 +420,29 @@ class Engine
         slide = (int)std::lround(0.015 * sr);
         reset();
     }
+    // the whole state, buffers zeroed (prepare, on the main thread)
     void reset()
     {
         std::fill(buf.begin(), buf.end(), 0.f);
         for (auto &l : lanes)
-        {
-            std::fill(l.buf.begin(), l.buf.end(), 0.f);
-            l.st->reset();
-            l.active = false, l.key = 1e9f, l.semi = 0, l.validFrom = 0;
-        }
+            std::fill(l.buf.begin(), l.buf.end(), 0.f), l.st->reset();
         for (auto &sl : spec)
             sl.resetAll();
+        std::fill(ratchetMem.begin(), ratchetMem.end(), 0.f), std::fill(resMem.begin(), resMem.end(), 0.f);
+        now = 1 << 16; // start well past 0, so reads behind the head never wrap below zero
+        clearState(0);
+    }
+    // v0.4.9: Clear and the host's reset, on the audio thread. The buffers are not zeroed (at 192 kHz that was ~150 MB in
+    // one block, a 20 ms stall); everything written before now reads as silence instead (bufFrom, the lanes' validFrom,
+    // the ratchet rings' and resonators' counts of what was written since), which sounds exactly as zeroed buffers.
+    void clearAudio() { clearState(now); }
+    void clearState(int64_t from)
+    {
+        bufFrom = from;
+        for (auto &l : lanes) // a lane resets its stretcher when it is next given a key (below, in block), so not here
+            l.active = false, l.key = 1e9f, l.semi = 0, l.validFrom = from;
+        for (auto &sl : spec)
+            sl.clearFrom(from);
         for (auto &b : bank)
             for (auto &v : b)
                 v.resetAudio();
@@ -433,7 +450,6 @@ class Engine
         for (auto &w : waveShown)
             w.store(0.f, std::memory_order_relaxed);
         waveBin = -1, waveMax = 0;
-        now = 1 << 16; // start well past 0, so reads behind the head never wrap below zero
         onsetCount = 0, fast = slow = 0, lastOnset = -1000000;
         fbHp = fbLp = 0, fbPrev = 0, memHold = 0, memPhase = 0, memLp1 = memLp2 = 0;
         climbPrev = 0;
@@ -558,6 +574,7 @@ class Engine
         float dtLp{0};              // v0.4.3: Drive Tone's split
         float *rb{nullptr};         // ratchets: this tap's recent output
         int rpos{0}, rNow{1}, rn{0};
+        int rWritten{0};            // v0.4.9: samples written to the ring since a clear (older ones read as silence)
         float spaceW{0};            // how much of the 3D sound (ramps with Space Mix)
         float peak{0};
         Resonator res;              // tuned to the tap's note
@@ -572,8 +589,7 @@ class Engine
             window = std::numeric_limits<int64_t>::min(), gate = 0, windows = 0, pass = true;
             line = linePrev = -1, lineXf = 1, ic1 = ic2 = 0, peak = 0, stSet = false;
             sp.reset(), grit.reset(), zp.reset(), res.reset(), osd.s1.reset(), osd.s2.reset(), rNow = 1, dtLp = 0;
-            if (rb)
-                std::fill(rb, rb + rn, 0.f);
+            rWritten = 0; // v0.4.9: the ring is not zeroed; what it held reads as silence
         }
     };
     struct Lane
@@ -596,7 +612,8 @@ class Engine
     };
 
     // ----- buffer reads
-    inline float at(const std::vector<float> &b, int64_t i) const { return b[(size_t)(i & mask)]; }
+    // v0.4.9: the main buffer reads as silence before bufFrom (what was written before a Clear)
+    inline float at(const std::vector<float> &b, int64_t i) const { return (&b == &buf && i < bufFrom) ? 0.f : b[(size_t)(i & mask)]; }
     inline float hermite(const std::vector<float> &b, double pos) const
     {
         const int64_t i = (int64_t)std::floor(pos);
@@ -616,7 +633,7 @@ class Engine
         const float *dc = &sinc.dc[((size_t)table * (SincBank::P + 1) + (size_t)p) * SincBank::W];
         const int64_t base = i0 - SincBank::H + 1;
         float acc = 0;
-        if (((base & mask) + SincBank::W) <= (int64_t)buf.size()) // no wrap inside the window: straight loop
+        if (base >= bufFrom && ((base & mask) + SincBank::W) <= (int64_t)buf.size()) // no wrap, nothing cleared, inside the window: straight loop
         {
             const float *x = &buf[(size_t)(base & mask)];
             for (int k = 0; k < SincBank::W; ++k)
@@ -642,18 +659,32 @@ class Engine
             const float f = (float)(p - (double)i), x0 = at(buf, i);
             return x0 + f * (at(buf, i + 1) - x0);
         };
+        // v0.4.8: the search steps in time, not samples: at 96 or 192 kHz it looks at the same moments as at 48 kHz
+        // (both the window and the grain grow with the rate, so a sample-step search cost 16x as much at 192 kHz)
+        const int q = std::max(1, (int)std::lround(sampleRate / 48000.0));
+        // v0.4.9: the old grain's samples are the same for every offset tried: read them once (they were read again for
+        // each of up to 361 offsets; a long Grain on a pattern with many taps cost 2x a 128-sample block). Same values,
+        // same order of sums: the same result. If the old grain is silent every offset scores 0 and the first one wins.
+        const int s2 = 2 * q, nA = (K + s2 - 1) / s2;
+        const bool cached = nA <= kSeamMax;
+        if (cached)
+        {
+            bool any = false;
+            for (int m = 0; m < nA; ++m)
+                seamA[(size_t)m] = lin(oldPos + rOld * (m * s2)), any = any || seamA[(size_t)m] != 0.f;
+            if (!any)
+                return (double)lo;
+        }
         auto score = [&](int dl, int stride) {
             double c = 0, e = 1e-9;
-            for (int k = 0; k < K; k += stride)
+            const int step = stride / s2;
+            for (int k = 0, m = 0; k < K; k += stride, m += step)
             {
-                const float a = lin(oldPos + rOld * k), b = lin(newBase + dl + rNew * k); // between samples: the old grain sits on a fraction
+                const float a = cached ? seamA[(size_t)m] : lin(oldPos + rOld * k), b = lin(newBase + dl + rNew * k); // between samples: the old grain sits on a fraction
                 c += (double)a * b, e += (double)b * b;
             }
             return c / std::sqrt(e);
         };
-        // v0.4.8: the search steps in time, not samples: at 96 or 192 kHz it looks at the same moments as at 48 kHz
-        // (both the window and the grain grow with the rate, so a sample-step search cost 16x as much at 192 kHz)
-        const int q = std::max(1, (int)std::lround(sampleRate / 48000.0));
         int best = 0;
         double bs = -1e30;
         for (int dl = lo; dl <= hi; dl += 4 * q)
@@ -723,7 +754,7 @@ class Engine
         if (const unsigned c = clearReq.load(std::memory_order_relaxed); c != clearSeen)
         {
             clearSeen = c;
-            reset();
+            clearAudio();
         }
         // patterns from the main thread
         for (int s = 0; s < kAllSlots; ++s)
@@ -733,7 +764,10 @@ class Engine
             if ((sq & 1u) == 0 && sq != p.taken)
             {
                 PatternData copy = p.data;
-                if (p.seq.load(std::memory_order_acquire) == sq)
+                // v0.4.9: the copy's reads must finish before the second look at seq (an acquire load does not stop
+                // earlier reads moving after it: on ARM, Apple Silicon, a half-written pattern could pass the check)
+                std::atomic_thread_fence(std::memory_order_acquire);
+                if (p.seq.load(std::memory_order_relaxed) == sq)
                 {
                     p.taken = sq;
                     pats[(size_t)s] = copy;
@@ -1263,6 +1297,8 @@ class Engine
                     for (int j = 0; j < n; ++j)
                     {
                         v.rb[v.rpos] = y[j];
+                        if (v.rWritten < v.rn)
+                            ++v.rWritten;
                         float o = y[j];
                         for (int k = 1; k < R; ++k)
                         {
@@ -1271,7 +1307,10 @@ class Engine
                                 rp += (float)v.rn;
                             const int i0 = (int)rp, i1 = i0 + 1 >= v.rn ? 0 : i0 + 1;
                             const float fr = rp - (float)i0;
-                            o += gains[k] * (v.rb[i0] + fr * (v.rb[i1] - v.rb[i0]));
+                            // ages (0: just written); what was written before a clear is silence
+                            const int a0 = v.rpos - i0 < 0 ? v.rpos - i0 + v.rn : v.rpos - i0, a1 = a0 == 0 ? v.rn - 1 : a0 - 1;
+                            const float x0 = a0 < v.rWritten ? v.rb[i0] : 0.f, x1 = a1 < v.rWritten ? v.rb[i1] : 0.f;
+                            o += gains[k] * (x0 + fr * (x1 - x0));
                         }
                         y[j] = o;
                         if (++v.rpos >= v.rn)
@@ -2013,27 +2052,30 @@ class Engine
     }
     static const float (*shapeTables())[curveN + 1]
     {
-        static float t[numLfoShapes][curveN + 1];
-        static bool made = false;
-        if (!made)
+        // v0.4.9: built once, thread-safely (was a plain flag, built on the audio thread at first use); prepare() builds it
+        struct Tables
         {
-            auto pts = [&](int s, std::initializer_list<CurvePoint> l) { renderCurve(l.begin(), (int)l.size(), t[s]); };
-            pts(0, {{0, 0, 1}, {0.12f, 0.9f, 0.5f}, {0.3f, 0.2f, 2}, {0.42f, 0.6f, 1}, {0.62f, -0.8f, 0.45f}, {0.8f, -0.2f, 2.2f}, {1, 0, 1}});
-            for (int i = 0; i <= curveN; ++i)
-                t[1][i] = (float)std::sin(2.0 * 3.14159265358979 * i / curveN);
-            pts(2, {{0, 0, 1}, {0.25f, 1, 1}, {0.75f, -1, 1}, {1, 0, 1}});
-            pts(3, {{0, -1, 1}, {1, 1, 1}});
-            pts(4, {{0, 1, 1}, {0.5f, 1, 1}, {0.5f, -1, 1}, {1, -1, 1}});
-            pts(5, {{0, -1, 1}, {0.85f, 1, 0.35f}, {1, 1, 1}});
-            pts(6, {{0, -1, 1}, {0.9f, 1, 3}, {0.9f, -1, 1}, {1, -1, 1}});
-            pts(7, {{0, 1, 1}, {0.28f, -1, 2}, {0.46f, 0.35f, 0.5f}, {0.62f, -1, 2}, {0.74f, -0.35f, 0.5f}, {0.84f, -1, 2}, {0.92f, -0.75f, 0.5f}, {1, -1, 2}});
-            pts(8, {{0, -1, 1}, {0.25f, -1, 1}, {0.25f, -0.33f, 1}, {0.5f, -0.33f, 1}, {0.5f, 0.33f, 1}, {0.75f, 0.33f, 1}, {0.75f, 1, 1}, {1, 1, 1}});
-            static constexpr float sh[8] = {0.42f, -0.81f, 0.13f, 0.95f, -0.37f, 0.66f, -0.58f, -0.12f};
-            for (int i = 0; i <= curveN; ++i)
-                t[9][i] = sh[std::min(7, i * 8 / curveN)];
-            made = true;
-        }
-        return t;
+            float t[numLfoShapes][curveN + 1]{};
+            Tables()
+            {
+                auto pts = [&](int s, std::initializer_list<CurvePoint> l) { renderCurve(l.begin(), (int)l.size(), t[s]); };
+                pts(0, {{0, 0, 1}, {0.12f, 0.9f, 0.5f}, {0.3f, 0.2f, 2}, {0.42f, 0.6f, 1}, {0.62f, -0.8f, 0.45f}, {0.8f, -0.2f, 2.2f}, {1, 0, 1}});
+                for (int i = 0; i <= curveN; ++i)
+                    t[1][i] = (float)std::sin(2.0 * 3.14159265358979 * i / curveN);
+                pts(2, {{0, 0, 1}, {0.25f, 1, 1}, {0.75f, -1, 1}, {1, 0, 1}});
+                pts(3, {{0, -1, 1}, {1, 1, 1}});
+                pts(4, {{0, 1, 1}, {0.5f, 1, 1}, {0.5f, -1, 1}, {1, -1, 1}});
+                pts(5, {{0, -1, 1}, {0.85f, 1, 0.35f}, {1, 1, 1}});
+                pts(6, {{0, -1, 1}, {0.9f, 1, 3}, {0.9f, -1, 1}, {1, -1, 1}});
+                pts(7, {{0, 1, 1}, {0.28f, -1, 2}, {0.46f, 0.35f, 0.5f}, {0.62f, -1, 2}, {0.74f, -0.35f, 0.5f}, {0.84f, -1, 2}, {0.92f, -0.75f, 0.5f}, {1, -1, 2}});
+                pts(8, {{0, -1, 1}, {0.25f, -1, 1}, {0.25f, -0.33f, 1}, {0.5f, -0.33f, 1}, {0.5f, 0.33f, 1}, {0.75f, 0.33f, 1}, {0.75f, 1, 1}, {1, 1, 1}});
+                static constexpr float sh[8] = {0.42f, -0.81f, 0.13f, 0.95f, -0.37f, 0.66f, -0.58f, -0.12f};
+                for (int i = 0; i <= curveN; ++i)
+                    t[9][i] = sh[std::min(7, i * 8 / curveN)];
+            }
+        };
+        static const Tables tables;
+        return tables.t;
     }
     float lfoValueShown(int k) const { return lfoShown[(size_t)std::clamp(k, 0, numLfos - 1)].load(std::memory_order_relaxed); }
     float lfoPhaseShown(int k) const { return lfoShownPh[(size_t)std::clamp(k, 0, numLfos - 1)].load(std::memory_order_relaxed); }
@@ -2132,6 +2174,9 @@ class Engine
     int cur{0}, playing{0};
     float morph{1}, morphStep{0};
     bool needInit{true}, patternEdited{false};
+    int64_t bufFrom{0}; // v0.4.9: the main buffer reads as silence before this (a Clear)
+    static constexpr int kSeamMax = 4096;
+    mutable std::array<float, kSeamMax> seamA{}; // v0.4.9: alignSeam's reading of the old grain
     std::array<Pub, kAllSlots> pub{};
     std::array<PatternData, kAllSlots> pats{};
     HostTime host{};
