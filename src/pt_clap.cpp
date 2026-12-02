@@ -747,6 +747,10 @@ struct Plugin
             snapIdx.push_back(indexOf(id));
         snapFrom.assign(snapN(), 0.f), snapTo.assign(snapN(), 0.f);
         defaultPatterns();
+        // v0.4.9: the drawn LFO curves start as the default (they were empty until activate, so a state saved before
+        // activation said "no points", which loads as the default: saved again, a different state)
+        for (auto &c : curves)
+            c = defaultCurve();
     }
     ~Plugin() { delete engine; }
     void defaultPatterns()

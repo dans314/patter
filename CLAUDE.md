@@ -214,6 +214,9 @@ from the Smooth change below, and Clear cases by rounding noise only).
   (it fires and returns to Off either way); MIDI Record is hidden and not automatable (it is not saved: reopened
   armed, the first note would replace the pattern), so hosts and the validator leave it alone. v049_strict checks
   both (flush vs process; flush, save, load, save: same values and bytes).
+- The drawn LFO curves start as the default in the constructor (they were empty until activate: a state saved before
+  activation had "C k 0", which loads as the default, so saving again gave other bytes; clap-validator's
+  state-reproducibility-binary runs without activating). v049_strict section 4c checks it that way.
 - HalfBand::even and Engine::shapeTables: built once by a function-local static (thread-safe), from prepare.
 - Windows window: class registered with Patter's own module handle under a per-module name (PatterWebHost_<address>),
   unregistered when the last window closes (it was registered under the host's .exe and never unregistered).

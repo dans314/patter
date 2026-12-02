@@ -471,6 +471,42 @@ int main(int argc, char **argv)
         }
     }
 
+    // ---- 4c: the same as clap-validator runs it, never activated: init, set by flush, save; a new one: init, load, save
+    if (want(4))
+    {
+        auto bare = [&]() {
+            const clap_plugin_t *p = fac->create_plugin(fac, &host, desc->id);
+            p->init(p);
+            return p;
+        };
+        bool same = true;
+        size_t n1 = 0, n2 = 0;
+        for (int trial = 0; trial < 4 && same; ++trial)
+        {
+            Rng r{(uint64_t)trial * 31337 + 5};
+            const clap_plugin_t *A = bare();
+            auto *pa = (const clap_plugin_params_t *)A->get_extension(A, CLAP_EXT_PARAMS);
+            auto *sa = (const clap_plugin_state_t *)A->get_extension(A, CLAP_EXT_STATE);
+            EventList ev;
+            for (auto &pi : ps) if (!(pi.flags & (CLAP_PARAM_IS_HIDDEN | CLAP_PARAM_IS_READONLY))) ev.param(0, pi.id, randValue(pi, r));
+            pa->flush(A, ev.list(), &outEvents);
+            Mem m1;
+            clap_ostream_t o1{&m1, memWrite};
+            sa->save(A, &o1);
+            const clap_plugin_t *B = bare();
+            auto *sb = (const clap_plugin_state_t *)B->get_extension(B, CLAP_EXT_STATE);
+            Mem in{m1.s, 0};
+            clap_istream_t is{&in, memRead};
+            sb->load(B, &is);
+            Mem m2;
+            clap_ostream_t o2{&m2, memWrite};
+            sb->save(B, &o2);
+            same = m1.s == m2.s, n1 = m1.s.size(), n2 = m2.s.size();
+            A->destroy(A), B->destroy(B);
+        }
+        check(same, "never activated (as clap-validator runs it): set, saved, loaded, saved again: the same bytes", fmt("(%zu vs %zu bytes)", n1, n2));
+    }
+
     // ---- 5: the tail. Patter's echoes can last for ever (Feedback to 110 %, Freeze, Climb, the Resonator): the tail is
     // either finite and true for the settings, or infinite. It must never be announced as changed while running: through
     // clap-wrapper a VST3 host then restarts the plugin (from the audio thread), which clears the echoes.
