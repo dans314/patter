@@ -296,7 +296,7 @@ static double randValue(const clap_param_info_t &pi, Rng &r)
 static bool skipParam(const clap_param_info_t &pi)
 {
     // Clear empties the echoes on purpose; MIDI Rec waits for notes; neither is a sound setting
-    return !std::strcmp(pi.name, "Clear") || !std::strcmp(pi.name, "MIDI Rec");
+    return !std::strcmp(pi.name, "Clear") || !std::strcmp(pi.name, "MIDI Record");
 }
 static int numFactory(Inst &I)
 {
@@ -418,6 +418,57 @@ int main(int argc, char **argv)
         check(nRescan.load() > r0, "after a state load the plugin asks the host to re-read its values (params rescan)",
               "(a VST3 host otherwise keeps showing, and sending back, the values from before the load)");
         A.close(), B.close();
+    }
+
+    // ---- 4b: what clap-validator checks (param-set-events, state-reproducibility): every parameter the host may set
+    // (not hidden, not read-only; momentary ones included) ends the same set by flush or by process, and set by flush,
+    // saved, loaded into a new instance and saved again, gives the same values and the same bytes
+    if (want(4))
+    {
+        std::vector<clap_param_info_t> settable;
+        for (auto &pi : ps) if (!(pi.flags & (CLAP_PARAM_IS_HIDDEN | CLAP_PARAM_IS_READONLY))) settable.push_back(pi);
+        for (int trial = 0; trial < 6; ++trial)
+        {
+            Rng r{(uint64_t)trial * 7717 + 11};
+            std::vector<std::pair<clap_id, double>> vals;
+            for (auto &pi : settable) vals.push_back({pi.id, randValue(pi, r)});
+            auto events = [&] { EventList ev; for (auto &v : vals) ev.param(0, v.first, v.second); return ev; };
+            Inst A, B;
+            A.open(48000, 512), B.open(48000, 512);
+            A.p->stop_processing(A.p); // flush while not processing, as a host does
+            EventList ea = events();
+            A.params->flush(A.p, ea.list(), &outEvents);
+            A.p->start_processing(A.p);
+            EventList eb = events();
+            B.block(64, [](long) { return 0.f; }, &eb);
+            std::string diff;
+            for (auto &pi : ps)
+            {
+                double va = 0, vb = 0;
+                A.params->get_value(A.p, pi.id, &va), B.params->get_value(B.p, pi.id, &vb);
+                if (std::fabs(va - vb) > 1e-9) diff += fmt(" %s (%g vs %g)", pi.name, va, vb);
+            }
+            const std::string s1 = A.save();
+            Inst C;
+            C.open(48000, 512);
+            const bool loaded = C.load(s1);
+            std::string diff2;
+            for (auto &pi : ps)
+            {
+                double va = 0, vc = 0;
+                A.params->get_value(A.p, pi.id, &va), C.params->get_value(C.p, pi.id, &vc);
+                if (std::fabs(va - vc) > 1e-9) diff2 += fmt(" %s (%g vs %g)", pi.name, va, vc);
+            }
+            const std::string s2 = C.save();
+            if (trial == 0 || !diff.empty() || !diff2.empty() || s1 != s2)
+            {
+                check(diff.empty(), "set by flush or by process: the same values (clap-validator param-set-events)", diff);
+                check(loaded && diff2.empty(), "set by flush, saved and loaded: the same values (state-reproducibility)", diff2);
+                check(s1 == s2, "saved again after loading: the same bytes (state-reproducibility-binary)", fmt("(%zu vs %zu bytes)", s1.size(), s2.size()));
+            }
+            A.close(), B.close(), C.close();
+            if (!diff.empty() || !diff2.empty() || s1 != s2) break;
+        }
     }
 
     // ---- 5: the tail. Patter's echoes can last for ever (Feedback to 110 %, Freeze, Climb, the Resonator): the tail is

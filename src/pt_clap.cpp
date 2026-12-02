@@ -2111,6 +2111,11 @@ bool paramsInfo(const clap_plugin_t *, uint32_t index, clap_param_info_t *info)
         info->flags |= CLAP_PARAM_IS_STEPPED | (d.kind == kEnum ? CLAP_PARAM_IS_ENUM : 0);
     else
         info->flags |= CLAP_PARAM_IS_MODULATABLE;
+    // v0.4.9: MIDI Record arms a recording (the next notes become the pattern). It is not saved (a project reopened
+    // armed would let the first note played overwrite the pattern), so it is not offered to the host either: hidden
+    // and not automatable. The window's Rec button and Patter's MIDI Learn still work.
+    if (d.id == idMidiRec)
+        info->flags = CLAP_PARAM_IS_STEPPED | CLAP_PARAM_IS_HIDDEN;
     std::snprintf(info->name, sizeof(info->name), "%s", d.name.c_str());
     std::snprintf(info->module, sizeof(info->module), "%s", d.module.c_str());
     info->min_value = d.min, info->max_value = d.max, info->default_value = d.def;
@@ -2145,6 +2150,15 @@ void paramsFlush(const clap_plugin_t *p, const clap_input_events_t *in, const cl
     const uint32_t n = in ? in->size(in) : 0;
     for (uint32_t i = 0; i < n; ++i)
         pl->handleEvent(in->get(in, i), 0);
+    // v0.4.9: Clear springs back here as it does in process (it empties the echoes and returns to Off), so a value the
+    // host sets by flush (while not processing) ends where the same value sent through process ends
+    if (pl->val(idClear) >= 0.5f)
+    {
+        pl->engine->requestClear();
+        pl->setValue(idClear, 0, true);
+        pl->clearWas = false;
+    }
+    pl->sendGuiEvents(out);
 }
 const clap_plugin_params_t extParams = {paramsCount, paramsInfo, paramsValue, paramsValueToText, paramsTextToValue, paramsFlush};
 

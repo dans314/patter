@@ -34,11 +34,40 @@ case "$a" in
   *) echo "Not pushed. You can push later with:  git push -u origin $BR" ;;
 esac
 
+# the Windows build of what was just pushed: its result on GitHub (waits for it, up to 30 minutes)
+windows_result() {
+  local sha url run st i
+  sha="$(git rev-parse "$BR")"
+  url="repos/dans314/patter/actions/workflows/build.yml/runs?head_sha=$sha"
+  for i in $(seq 1 30); do
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+      run="$(gh api "$url" --jq '.workflow_runs[0] | .status + " " + (.conclusion // "none")' 2>/dev/null)"
+    else
+      run="$(curl -fsSL "https://api.github.com/$url" 2>/dev/null | /usr/bin/python3 -c 'import json,sys
+r = json.load(sys.stdin).get("workflow_runs") or []
+print((r[0]["status"] + " " + (r[0]["conclusion"] or "none")) if r else "")' 2>/dev/null)"
+    fi
+    st="${run%% *}"
+    if [ "$st" = "completed" ]; then echo "${run#* }"; return; fi
+    printf '  Windows build on GitHub: %s (%d min)\n' "${st:-waiting to start}" "$((i - 1))" >&2
+    sleep 60
+  done
+  echo "timeout"
+}
+
 if [ -f "$SRC/tools/publish-ready" ]; then
   echo
   if [ $status -ne 0 ]; then
     echo "Not offering to publish v$VER: a check failed on this Mac (see the summary above)."
+  elif [ $pushed -ne 0 ]; then
+    echo "Not offering to publish v$VER: the branch was not pushed, so its Windows build has not run."
   else
+    echo "Waiting for the Windows build and its tests on GitHub (about 10 minutes)..."
+    w="$(windows_result)"
+    if [ "$w" != "success" ]; then
+      echo "The Windows build did not pass (result: $w). Not publishing. Tell Claude: it reads the build's log."
+      exit 1
+    fi
     echo "v$VER passed on this Mac, and its Windows build passed on GitHub."
     read -r -p "Publish v$VER to the website now? (merges $BR into main, adds the Mac zip to downloads/, pushes main) [y/N] " a
     case "$a" in

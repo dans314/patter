@@ -145,6 +145,9 @@ The sound of every preset is unchanged. What changed is how Patter behaves insid
 - **Smoother CPU.** Smooth pitch spreads its work evenly (Glass Choir no longer spikes), and a long Grain on a busy
   pattern costs about a quarter of what it did. Smooth taps now need 150 ms of delay (was 120 ms).
 - **Windows: the window is safer** when the CLAP and the VST3 are both loaded, or after a plugin rescan.
+- **MIDI Record no longer appears in your DAW's automation list** (it never belonged in a saved project: reopened
+  armed, the first note played would replace the pattern). The Rec button and MIDI Learn work as before. Clear is
+  still automatable.
 - **Safer under the hood:** the knob gestures sent to the host, the hand-over of pattern edits on Apple Silicon, and
   the shared tables two copies of Patter use.
 

@@ -1,0 +1,2 @@
+This branch is a release candidate. tools/mac-run.sh offers to publish it only when this Mac's tests pass and the
+Windows build of the pushed commit passes on GitHub.

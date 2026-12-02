@@ -210,6 +210,10 @@ from the Smooth change below, and Clear cases by rounding noise only).
 - Host events: one SPSC queue per writer (qMain: the window; qAudio: process and flush, chosen by tAudioSide), drained
   together. One queue had two writers (the window, and Clear springing back / MIDI Learn on the audio thread).
 - Pattern seqlock: an acquire fence between the copy and the second seq load (ARM could pass a torn copy).
+- clap-validator 0.4.1 (5 failures, all momentary settings): Clear now springs back in params flush as in process
+  (it fires and returns to Off either way); MIDI Record is hidden and not automatable (it is not saved: reopened
+  armed, the first note would replace the pattern), so hosts and the validator leave it alone. v049_strict checks
+  both (flush vs process; flush, save, load, save: same values and bytes).
 - HalfBand::even and Engine::shapeTables: built once by a function-local static (thread-safe), from prepare.
 - Windows window: class registered with Patter's own module handle under a per-module name (PatterWebHost_<address>),
   unregistered when the last window closes (it was registered under the host's .exe and never unregistered).
