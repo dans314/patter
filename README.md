@@ -4,7 +4,7 @@ A tap delay for making melodies, themed around rain. Up to 32 taps; each one is 
 level, pan, filter, length, chance and condition, so a single stab or phrase comes back as a tune.
 Built in Gullay's shell (CLAP, VST3 and AU on Mac; CLAP and VST3 on Windows and Linux).
 
-**v0.4.8 is a test build.** Website and downloads: https://dans314.github.io/patter/
+**v0.4.9 is a test build.** Website and downloads: https://dans314.github.io/patter/
 
 - **Start here:** [Quick start](docs/QUICKSTART.md): install, first sound, every control, and what to listen for.
 - **Design and where it's going:** [CLAUDE.md](CLAUDE.md).

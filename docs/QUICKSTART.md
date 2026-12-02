@@ -1,4 +1,4 @@
-# Patter quick start (v0.4.8)
+# Patter quick start (v0.4.9)
 
 Patter is a tap delay for melodies. Every echo ("tap", drawn as a raindrop) has its own pitch, so one stab
 comes back as a tune.
@@ -10,7 +10,7 @@ Get the zip from the website, https://dans314.github.io/patter/ (or `downloads/`
 - **Mac:** open Terminal and paste:
 
   ```sh
-  cd ~/Downloads/Patter-v0.4.8-mac && \
+  cd ~/Downloads/Patter-v0.4.9-mac && \
   mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} && \
   cp -R Patter.clap ~/Library/Audio/Plug-Ins/CLAP/ && \
   cp -R Patter.vst3 ~/Library/Audio/Plug-Ins/VST3/ && \
@@ -23,7 +23,7 @@ Get the zip from the website, https://dans314.github.io/patter/ (or `downloads/`
 - **Windows:** copy `Patter.clap` into `C:\Program Files\Common Files\CLAP\` and the `Patter.vst3` folder into
   `C:\Program Files\Common Files\VST3\`.
 
-Rescan plug-ins in your DAW (Bitwig: Settings > Locations), add **Patter**, and check the footer reads **v0.4.8**.
+Rescan plug-ins in your DAW (Bitwig: Settings > Locations), add **Patter**, and check the footer reads **v0.4.9**.
 
 ## Install from the source (Mac)
 
@@ -133,6 +133,22 @@ locks. Lockable: Transpose, Depth, Drive, Bits, Grit Rate, Grit Mix, the filter'
 - **Smooth** (Signalsmith Stretch) keeps a voice's character, softens attacks; needs 150 ms of delay.
 - **Spectral** moves the partials: glassier, softer, and it can harmonize, smear and freeze; needs about 43 ms
   (Balanced). Taps closer than they need are marked "late".
+
+## New in v0.4.9 (a strict test pass, for Mac and Windows)
+
+The sound of every preset is unchanged. What changed is how Patter behaves inside a DAW:
+
+- **Projects reopen exactly as saved, in VST3 too.** After a project loaded, a VST3 host (FL Studio, Cubase, Studio
+  One...) kept showing the old knob values and could send them back, undoing the project's settings. Settings with
+  steps (Scale, Speed, LFO shapes, the mod matrix's choices, switches) could also come back one step off.
+- **The echoes are no longer cut off.** Patter now tells the host its echoes can ring on (it reported none in VST3).
+- **No dropouts from Clear.** Clear, and the reset a VST3 host sends when it pauses a plugin, emptied ~20-150 MB of
+  memory in one audio block: a dropout, worst at 96 and 192 kHz. Now it costs next to nothing; the echoes still go.
+- **Smoother CPU.** Smooth pitch spreads its work evenly (Glass Choir no longer spikes), and a long Grain on a busy
+  pattern costs about a quarter of what it did. Smooth taps now need 150 ms of delay (was 120 ms).
+- **Windows: the window is safer** when the CLAP and the VST3 are both loaded, or after a plugin rescan.
+- **Safer under the hood:** the knob gestures sent to the host, the hand-over of pattern edits on Apple Silicon, and
+  the shared tables two copies of Patter use.
 
 ## New in v0.4.8
 

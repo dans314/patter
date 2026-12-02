@@ -37,7 +37,7 @@ using namespace patter;
 
 namespace
 {
-inline const char *pluginVersion() { return "0.4.8"; }
+inline const char *pluginVersion() { return "0.4.9"; }
 static constexpr int stateVersion = 10; // "PATTER 3"; every later version migrates the ones before it (see migrateState)
 
 struct ScopedNoDenormals // very small numbers slow processors down badly; treat them as zero while processing
@@ -3000,7 +3000,7 @@ void plMainThread(const clap_plugin_t *p) { self(p)->takeRecording(); }
 
 const char *const features[] = {CLAP_PLUGIN_FEATURE_AUDIO_EFFECT, CLAP_PLUGIN_FEATURE_DELAY, CLAP_PLUGIN_FEATURE_PITCH_SHIFTER, CLAP_PLUGIN_FEATURE_STEREO, nullptr};
 const clap_plugin_descriptor_t descriptor = {
-    CLAP_VERSION_INIT, "com.otiskanno.patter", "Patter", "Otis Kanno", "", "", "", "0.4.8",
+    CLAP_VERSION_INIT, "com.otiskanno.patter", "Patter", "Otis Kanno", "", "", "", "0.4.9",
     "A tap delay for melodies: up to 32 taps, each with its own pitch (Crisp, Smooth or Spectral), level, pan, filter, length, chance and condition.",
     features,
 };

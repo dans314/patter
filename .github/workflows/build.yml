@@ -1,12 +1,16 @@
-# Builds Patter for Windows (CLAP + VST3, 64-bit) and runs its tests there.
-# Runs on pushes to main and windows-build, and by hand from the Actions tab.
-# The zip is under the run's "Artifacts" (sign in to GitHub to download it). A run started by hand from the
-# Actions tab also puts the zip in downloads/, where the website's Download for Windows button points.
+# Builds Patter for Windows (CLAP + VST3, 64-bit) and tests it there, strictly:
+#   Patter's own tests (engine, host, the v0.4.9 strict host test), Tracktion's pluginval (strictness 10, every
+#   sample rate and block size, then once more with the plugin window opening and closing), Steinberg's VST3
+#   validator (normal and extensive) and the CLAP validator.
+# Runs on pushes to main and to test branches (v*-test), and by hand from the Actions tab.
+# The zip (the plugins, the install notes and every test log) is under the run's "Artifacts". A run started by hand
+# from the Actions tab also puts the zip in downloads/, where the website's Download for Windows button points.
+# The job fails if any test or validator fails, after the zip is made, so the logs are always there to read.
 name: build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'v*-test']
   workflow_dispatch:
 
 permissions:
@@ -15,8 +19,17 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
+      - name: Version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path CMakeLists.txt -Pattern 'project\(Patter VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          "PT_VER=$v" | Out-File -FilePath $env:GITHUB_ENV -Append
+          New-Item -ItemType Directory -Force logs | Out-Null
+          Write-Host "Patter $v"
       - name: Get the WebView2 SDK
         shell: pwsh
         run: |
@@ -25,42 +38,119 @@ jobs:
       - name: Configure
         run: cmake -B build -A x64 -T ClangCL -DWEBVIEW2_DIR="${{ github.workspace }}/webview2" -DPT_TESTS=ON
       - name: Build
-        run: cmake --build build --config Release --parallel
-      - name: List what was built
         shell: bash
-        run: find build -iname "*.clap" -o -iname "*.vst3" -o -iname "pt_*.exe" | grep -v _deps | head -20
-      - name: Engine tests (on Windows)
-        shell: bash
-        run: |
-          exe=$(find build -iname "pt_engine_tests.exe" | head -1)
-          "$exe" | tee engine-test.txt
-          ! grep -q "^FAIL" engine-test.txt
-      - name: Host test (the CLAP, on Windows)
+        run: cmake --build build --config Release --parallel 2>&1 | tee logs/build.txt
+      - name: Find what was built
         shell: bash
         run: |
           clap=$(find build -iname "Patter.clap" -type f | grep -v _deps | head -1)
+          vst3=$(find build -iname "Patter.vst3" -type d | grep -v _deps | head -1)
+          echo "CLAP=$clap" >> "$GITHUB_ENV"; echo "VST3=$vst3" >> "$GITHUB_ENV"
+          echo "CLAP: $clap"; echo "VST3: $vst3"
+          grep -ciE "warning" logs/build.txt | sed 's/^/compiler warnings (all, libraries included): /' || true
+          test -n "$clap" && test -n "$vst3"
+
+      # ---- Patter's own tests
+      - name: Engine tests
+        shell: bash
+        run: |
+          exe=$(find build -iname "pt_engine_tests.exe" | head -1)
+          "$exe" | tee logs/engine-test.txt
+          ! grep -q "^FAIL" logs/engine-test.txt
+      - name: Host test (the CLAP)
+        shell: bash
+        run: |
           exe=$(find build -iname "pt_host_test.exe" | head -1)
-          echo "testing $clap"
-          "$exe" "$clap" | tee host-test.txt
-          ! grep -q "^FAIL" host-test.txt
+          "$exe" "$CLAP" | tee logs/host-test.txt
+          ! grep -q "^FAIL" logs/host-test.txt
+      - name: Strict host test (v0.4.9)
+        shell: bash
+        run: |
+          exe=$(find build -iname "v049_strict.exe" | head -1)
+          "$exe" "$CLAP" full | tee logs/strict-test.txt
+          ! grep -q "^FAIL" logs/strict-test.txt
+
+      # ---- the validators (each records its result; the last step fails the job if any failed)
+      - name: pluginval (VST3, strictness 10, no window)
+        continue-on-error: true
+        shell: bash
+        run: |
+          gh release download v1.0.4 --repo Tracktion/pluginval --pattern "pluginval_Windows.zip" --dir tools-dl
+          unzip -q -o tools-dl/pluginval_Windows.zip -d tools-dl/pluginval
+          pv=$(find tools-dl/pluginval -iname "pluginval.exe" | head -1)
+          set +e
+          "$pv" --strictness-level 10 --skip-gui-tests --timeout-ms 900000 --sample-rates 44100,48000,96000,192000 \
+                --block-sizes 32,64,128,256,512,1024,2048 --validate "$VST3" > logs/pluginval-10.txt 2>&1
+          s=$?; set -e
+          tail -5 logs/pluginval-10.txt; echo "pluginval strictness 10: exit $s" | tee -a logs/results.txt
+          exit $s
+      - name: pluginval (VST3, strictness 5, the window opens and closes)
+        continue-on-error: true
+        shell: bash
+        run: |
+          pv=$(find tools-dl/pluginval -iname "pluginval.exe" | head -1)
+          set +e
+          "$pv" --strictness-level 5 --timeout-ms 600000 --validate "$VST3" > logs/pluginval-window.txt 2>&1
+          s=$?; set -e
+          tail -5 logs/pluginval-window.txt; echo "pluginval with the window: exit $s" | tee -a logs/results.txt
+          exit $s
+      - name: Steinberg VST3 validator (normal and extensive)
+        continue-on-error: true
+        shell: bash
+        run: |
+          sdk=$(find build -maxdepth 3 -type d -name vst3sdk | head -1)
+          echo "VST3 SDK: $sdk"
+          cp -r "$sdk" vst3sdk-copy
+          printf 'add_subdirectory(validator)\n' > vst3sdk-copy/public.sdk/samples/vst-hosting/CMakeLists.txt
+          cmake -S vst3sdk-copy -B vst3val -A x64 -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF \
+                -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=ON -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_RUN_VST_VALIDATOR=OFF > logs/vst3-validator-build.txt 2>&1
+          cmake --build vst3val --config Release --target validator >> logs/vst3-validator-build.txt 2>&1
+          v=$(find vst3val -iname "validator.exe" | head -1)
+          set +e
+          "$v" "$VST3" > logs/vst3-validator.txt 2>&1; s1=$?
+          "$v" -e "$VST3" > logs/vst3-validator-extensive.txt 2>&1; s2=$?
+          set -e
+          grep -h "Result:" logs/vst3-validator.txt logs/vst3-validator-extensive.txt
+          echo "VST3 validator: exit $s1, extensive: exit $s2" | tee -a logs/results.txt
+          [ $s1 -eq 0 ] && [ $s2 -eq 0 ]
+      - name: CLAP validator
+        continue-on-error: true
+        shell: bash
+        run: |
+          gh release download --repo free-audio/clap-validator --pattern "*indows*" --dir tools-dl/cv || true
+          f=$(ls tools-dl/cv 2>/dev/null | head -1)
+          if [ -n "$f" ]; then
+            case "$f" in *.zip) unzip -q -o "tools-dl/cv/$f" -d tools-dl/cv ;; *.tar.gz) tar xzf "tools-dl/cv/$f" -C tools-dl/cv ;; esac
+          fi
+          cv=$(find tools-dl/cv -iname "clap-validator*.exe" | head -1)
+          if [ -z "$cv" ]; then cargo install clap-validator --root tools-dl/cargo > logs/clap-validator-build.txt 2>&1; cv=$(find tools-dl/cargo -iname "clap-validator*.exe" | head -1); fi
+          echo "clap-validator: $cv"
+          set +e
+          "$cv" validate "$CLAP" > logs/clap-validator.txt 2>&1; s=$?
+          set -e
+          tail -6 logs/clap-validator.txt; echo "CLAP validator: exit $s" | tee -a logs/results.txt
+          exit $s
+
+      # ---- the zip
       - name: Package
+        if: always()
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force pkg | Out-Null
-          $clap = Get-ChildItem -Recurse build -Filter "Patter.clap" | Where-Object { -not $_.PSIsContainer -and $_.FullName -notmatch '_deps' } | Select-Object -First 1
-          $vst3 = Get-ChildItem -Recurse build -Filter "Patter.vst3" | Where-Object { $_.PSIsContainer -and $_.FullName -notmatch '_deps' } | Select-Object -First 1
-          Copy-Item $clap.FullName pkg/
-          Copy-Item -Recurse $vst3.FullName pkg/
+          Copy-Item $env:CLAP pkg/
+          Copy-Item -Recurse $env:VST3 pkg/
           Copy-Item docs/INSTALL-Windows.txt "pkg/READ ME FIRST - Install on Windows.txt"
           Copy-Item docs/QUICKSTART.md "pkg/Quick start.md"
           Copy-Item LICENSE pkg/LICENSE.txt
           Copy-Item NOTICES.md pkg/
-          Copy-Item host-test.txt pkg/
-          Compress-Archive -Path pkg/* -DestinationPath "Patter-v0.4.8-windows.zip"
+          New-Item -ItemType Directory -Force pkg/test-logs | Out-Null
+          Copy-Item logs/* pkg/test-logs/
+          Compress-Archive -Path pkg/* -DestinationPath "Patter-v$env:PT_VER-windows.zip"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: Patter-v0.4.8-windows
-          path: Patter-v0.4.8-windows.zip
+          name: Patter-v${{ env.PT_VER }}-windows
+          path: Patter-v${{ env.PT_VER }}-windows.zip
       - name: Put the zip in downloads/ (runs started by hand only)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
@@ -68,8 +158,13 @@ jobs:
           git config user.name "patter-ci"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           mkdir -p downloads
-          cp Patter-v0.4.8-windows.zip downloads/
-          git add downloads/Patter-v0.4.8-windows.zip
+          cp "Patter-v$PT_VER-windows.zip" downloads/
+          git add "downloads/Patter-v$PT_VER-windows.zip"
           git commit -m "Windows download from build ${{ github.run_number }} [skip ci]" || exit 0
           git pull --rebase origin ${{ github.ref_name }}
           git push origin HEAD:${{ github.ref_name }}
+      - name: Verdict (fails if any validator failed)
+        shell: bash
+        run: |
+          cat logs/results.txt
+          ! grep -E "exit [1-9]" logs/results.txt
