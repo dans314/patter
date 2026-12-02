@@ -3,8 +3,9 @@
 #   sample rate and block size, then once more with the plugin window opening and closing), Steinberg's VST3
 #   validator (normal and extensive) and the CLAP validator.
 # Runs on pushes to main and to test branches (v*-test), and by hand from the Actions tab.
-# The zip (the plugins, the install notes and every test log) is under the run's "Artifacts". A run started by hand
-# from the Actions tab also puts the zip in downloads/, where the website's Download for Windows button points.
+# The zip (the plugins, the install notes and every test log) is under the run's "Artifacts". On main (and in a run
+# started by hand) it is also committed to downloads/, where the website's Download for Windows button points, but only
+# when every test and validator passed.
 # The job fails if any test or validator fails, after the zip is made, so the logs are always there to read.
 name: build
 
@@ -153,8 +154,13 @@ jobs:
         with:
           name: Patter-v${{ env.PT_VER }}-windows
           path: Patter-v${{ env.PT_VER }}-windows.zip
-      - name: Put the zip in downloads/ (runs started by hand only)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Verdict (fails if any validator failed)
+        shell: bash
+        run: |
+          cat logs/results.txt
+          ! grep -E "exit [1-9]" logs/results.txt
+      - name: Put the zip in downloads/ (main, or a run started by hand; only when everything passed)
+        if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         shell: bash
         run: |
           git config user.name "patter-ci"
@@ -165,8 +171,3 @@ jobs:
           git commit -m "Windows download from build ${{ github.run_number }} [skip ci]" || exit 0
           git pull --rebase origin ${{ github.ref_name }}
           git push origin HEAD:${{ github.ref_name }}
-      - name: Verdict (fails if any validator failed)
-        shell: bash
-        run: |
-          cat logs/results.txt
-          ! grep -E "exit [1-9]" logs/results.txt

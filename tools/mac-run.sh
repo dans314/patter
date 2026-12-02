@@ -1,0 +1,48 @@
+#!/bin/bash
+# Run by "Test Patter v<version>.command" in the Patter folder (after it has taken the test branch from the bundle):
+#   bash tools/mac-run.sh <Patter folder> <branch>
+# 1. Builds, tests and installs on this Mac (tools/test-mac.sh).
+# 2. Offers to push the test branch to GitHub, which builds and tests the Windows version there.
+# 3. When this branch is marked ready (tools/publish-ready: the Windows build of it passed everything), and this Mac's
+#    tests passed, offers to publish it to the website (tools/publish-mac.sh).
+set -u
+PATTER="$1"
+BR="$2"
+SRC="$(cd "$(dirname "$0")/.." && pwd)"
+VER="$(sed -n 's/^project(Patter VERSION \([0-9.]*\).*/\1/p' "$SRC/CMakeLists.txt")"
+
+bash "$SRC/tools/test-mac.sh" "$PATTER"
+status=$?
+cd "$PATTER" || exit 1
+
+pushed=1
+echo
+read -r -p "Push the branch $BR to GitHub now, so GitHub builds and tests the Windows version? [y/N] " a
+case "$a" in
+  y|Y|yes|Yes)
+    if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then gh auth setup-git >/dev/null 2>&1 || true; fi
+    if git push -f -u origin "$BR"; then
+      pushed=0
+      echo "Pushed. Tell Claude: it follows the Windows build on GitHub."
+    else
+      echo "The push did not go through (nothing is lost). If GitHub asked you to sign in:"
+      echo "  brew install gh && gh auth login     (GitHub.com, HTTPS, Login with a web browser), then double-click this again."
+    fi
+    ;;
+  *) echo "Not pushed. You can push later with:  git push -u origin $BR" ;;
+esac
+
+if [ -f "$SRC/tools/publish-ready" ]; then
+  echo
+  if [ $status -ne 0 ]; then
+    echo "Not offering to publish v$VER: a check failed on this Mac (see the summary above)."
+  else
+    echo "v$VER passed on this Mac, and its Windows build passed on GitHub."
+    read -r -p "Publish v$VER to the website now? (merges $BR into main, adds the Mac zip to downloads/, pushes main) [y/N] " a
+    case "$a" in
+      y|Y|yes|Yes) bash "$SRC/tools/publish-mac.sh" "$PATTER" "$BR" "$VER" || status=1 ;;
+      *) echo "Not published. Double-click this again when you want to." ;;
+    esac
+  fi
+fi
+exit $status
