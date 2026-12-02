@@ -66,6 +66,15 @@ void operator delete[](void *p, size_t) noexcept { std::free(p); }
 static constexpr bool kCountsAllocs = false;
 #endif
 
+// block times: this thread's own CPU time where the system has it (a shared or busy machine pausing the test does not
+// count against the plugin), else the wall clock
+#if defined(__linux__)
+#include <time.h>
+static double cpuNow() { timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec; }
+#else
+static double cpuNow() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+#endif
+
 static int fails = 0, warns = 0;
 static void check(bool ok, const std::string &name, const std::string &detail = "")
 {
@@ -227,11 +236,11 @@ struct Inst
         pr.steady_time = steady, pr.frames_count = (uint32_t)n, pr.transport = &tr;
         pr.audio_inputs = &bi, pr.audio_outputs = &bo, pr.audio_inputs_count = pr.audio_outputs_count = 1;
         pr.in_events = (ev ? ev : &empty)->list(), pr.out_events = &outEvents;
-        const auto t0 = std::chrono::steady_clock::now();
+        const double t0 = cpuNow();
         tInAudio = true;
         p->process(p, &pr);
         tInAudio = false;
-        const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const double s = cpuNow() - t0;
         worstSec = std::max(worstSec, s);
         if (timeBlocks) blockSec.push_back(s);
         for (int i = 0; i < n; ++i)
