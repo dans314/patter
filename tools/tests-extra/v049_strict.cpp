@@ -1,0 +1,544 @@
+// Patter: the strict host test (v0.4.9). Loads the built CLAP the way a DAW does and checks what a DAW relies on.
+//   v049_strict path/to/Patter.clap [quick]
+// 1. No allocation inside process(), for every factory preset and random settings, with sample-accurate automation,
+//    notes, MIDI CC and transport jumps (Linux only: the count needs the host's operator new to stand in for the plugin's).
+// 2. Every output sample finite; peaks reported.
+// 3. Host calls made from the right thread: nothing tagged [main-thread] is called inside process().
+// 4. After a state load the plugin tells the host its values changed (params rescan), so a VST3 host's knobs are right.
+// 5. The tail: the plugin reports one; it is finite for a plain preset, and the output is silent after it.
+// 6. Every sample rate a host may use (22.05-384 kHz) and block sizes 1..8192: loads, runs, stays finite.
+// 7. CPU: the worst block when one setting changes, for every setting, against the steady median (spikes = dropouts).
+// 8. Two writers: the window's messages and the audio thread (Clear, MIDI Learn) report changes to the host at once
+//    (run under ThreadSanitizer to see a race).
+#include <clap/clap.h>
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <functional>
+#include <new>
+#include <string>
+#include <thread>
+#include <vector>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+static void *dlopen(const char *path, int) { return (void *)LoadLibraryA(path); }
+static void *dlsym(void *lib, const char *name) { return (void *)GetProcAddress((HMODULE)lib, name); }
+#define RTLD_NOW 0
+#else
+#include <dlfcn.h>
+#endif
+
+// ----- allocation counting (the plugin's operator new resolves to this one on Linux)
+static thread_local bool tInAudio = false;
+static std::atomic<long> gAudioAllocs{0};
+#if defined(__linux__)
+static constexpr bool kCountsAllocs = true;
+void *operator new(size_t n)
+{
+    if (tInAudio)
+        gAudioAllocs.fetch_add(1, std::memory_order_relaxed);
+    if (void *p = std::malloc(n ? n : 1))
+        return p;
+    throw std::bad_alloc();
+}
+void *operator new[](size_t n) { return operator new(n); }
+void operator delete(void *p) noexcept { std::free(p); }
+void operator delete[](void *p) noexcept { std::free(p); }
+void operator delete(void *p, size_t) noexcept { std::free(p); }
+void operator delete[](void *p, size_t) noexcept { std::free(p); }
+#else
+static constexpr bool kCountsAllocs = false;
+#endif
+
+static int fails = 0, warns = 0;
+static void check(bool ok, const std::string &name, const std::string &detail = "")
+{
+    std::printf("%s  %s %s\n", ok ? "ok  " : "FAIL", name.c_str(), detail.c_str());
+    std::fflush(stdout);
+    if (!ok)
+        ++fails;
+}
+static void warn(const std::string &name, const std::string &detail = "")
+{
+    std::printf("WARN  %s %s\n", name.c_str(), detail.c_str());
+    ++warns;
+}
+static std::string fmt(const char *f, ...)
+{
+    char b[1024];
+    va_list a;
+    va_start(a, f);
+    std::vsnprintf(b, sizeof b, f, a);
+    va_end(a);
+    return b;
+}
+
+// ----- the host: counts calls, and which thread made them
+static std::atomic<int> nRescan{0}, nRescanAudio{0}, nFlushReqAudio{0}, nDirtyAudio{0}, nTailChanged{0}, nLatencyChangedAudio{0}, nCallback{0};
+static void hpRescan(const clap_host_t *, clap_param_rescan_flags) { ++nRescan; if (tInAudio) ++nRescanAudio; }
+static void hpClear(const clap_host_t *, clap_id, clap_param_clear_flags) {}
+static void hpRequestFlush(const clap_host_t *) { if (tInAudio) ++nFlushReqAudio; }
+static const clap_host_params_t hostParams = {hpRescan, hpClear, hpRequestFlush};
+static void hsDirty(const clap_host_t *) { if (tInAudio) ++nDirtyAudio; }
+static const clap_host_state_t hostState = {hsDirty};
+static void htChanged(const clap_host_t *) { ++nTailChanged; }
+static const clap_host_tail_t hostTail = {htChanged};
+static void hlChanged(const clap_host_t *) { if (tInAudio) ++nLatencyChangedAudio; }
+static const clap_host_latency_t hostLatency = {hlChanged};
+static const void *hostExt(const clap_host_t *, const char *id)
+{
+    if (!std::strcmp(id, CLAP_EXT_PARAMS)) return &hostParams;
+    if (!std::strcmp(id, CLAP_EXT_STATE)) return &hostState;
+    if (!std::strcmp(id, CLAP_EXT_TAIL)) return &hostTail;
+    if (!std::strcmp(id, CLAP_EXT_LATENCY)) return &hostLatency;
+    return nullptr;
+}
+static void hostNop(const clap_host_t *) {}
+static void hostCallback(const clap_host_t *) { ++nCallback; }
+static clap_host_t host = {CLAP_VERSION_INIT, nullptr, "v049-strict", "Patter", "", "1", hostExt, hostNop, hostNop, hostCallback};
+
+// ----- events
+struct EventList
+{
+    std::vector<std::vector<uint8_t>> evs;
+    clap_input_events_t in{};
+    template <class T> void add(const T &e) { evs.emplace_back((const uint8_t *)&e, (const uint8_t *)&e + sizeof(e)); }
+    void param(uint32_t time, clap_id id, double v)
+    {
+        clap_event_param_value_t e{};
+        e.header = {sizeof(e), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_PARAM_VALUE, 0};
+        e.param_id = id, e.note_id = -1, e.port_index = -1, e.channel = -1, e.key = -1, e.value = v;
+        add(e);
+    }
+    void note(uint32_t time, bool on, int key, double vel)
+    {
+        clap_event_note_t e{};
+        e.header = {sizeof(e), time, CLAP_CORE_EVENT_SPACE_ID, (uint16_t)(on ? CLAP_EVENT_NOTE_ON : CLAP_EVENT_NOTE_OFF), 0};
+        e.note_id = -1, e.port_index = 0, e.channel = 0, e.key = (int16_t)key, e.velocity = vel;
+        add(e);
+    }
+    void midi(uint32_t time, uint8_t a, uint8_t b, uint8_t c)
+    {
+        clap_event_midi_t e{};
+        e.header = {sizeof(e), time, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_MIDI, 0};
+        e.port_index = 0, e.data[0] = a, e.data[1] = b, e.data[2] = c;
+        add(e);
+    }
+    void sort() { std::stable_sort(evs.begin(), evs.end(), [](const auto &a, const auto &b) { return ((const clap_event_header_t *)a.data())->time < ((const clap_event_header_t *)b.data())->time; }); }
+    static uint32_t size(const clap_input_events_t *l) { return (uint32_t)((EventList *)l->ctx)->evs.size(); }
+    static const clap_event_header_t *get(const clap_input_events_t *l, uint32_t i) { return (const clap_event_header_t *)((EventList *)l->ctx)->evs[i].data(); }
+    const clap_input_events_t *list() { in.ctx = this, in.size = size, in.get = get; return &in; }
+};
+static std::atomic<int> nGestureBegin{0}, nGestureEnd{0};
+static bool pushOut(const clap_output_events_t *, const clap_event_header_t *h)
+{
+    if (h->type == CLAP_EVENT_PARAM_GESTURE_BEGIN) ++nGestureBegin;
+    if (h->type == CLAP_EVENT_PARAM_GESTURE_END) ++nGestureEnd;
+    return true;
+}
+static clap_output_events_t outEvents = {nullptr, pushOut};
+
+struct Mem { std::string s; size_t r{0}; };
+static int64_t memWrite(const clap_ostream_t *o, const void *b, uint64_t n) { ((Mem *)o->ctx)->s.append((const char *)b, n); return (int64_t)n; }
+static int64_t memRead(const clap_istream_t *i, void *b, uint64_t n)
+{
+    auto *m = (Mem *)i->ctx;
+    const uint64_t k = std::min<uint64_t>(n, m->s.size() - m->r);
+    std::memcpy(b, m->s.data() + m->r, k);
+    m->r += k;
+    return (int64_t)k;
+}
+struct TestBridge { void (*send)(const clap_plugin_t *, const char *); const char *(*poll)(const clap_plugin_t *); };
+
+struct Rng
+{
+    uint64_t s;
+    uint32_t n() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return (uint32_t)(s >> 11); }
+    double u() { return n() / 4294967296.0; }
+    int i(int k) { return k <= 1 ? 0 : (int)(n() % (uint32_t)k); }
+};
+
+static const clap_plugin_factory_t *fac;
+static const clap_plugin_descriptor_t *desc;
+
+struct Inst
+{
+    const clap_plugin_t *p{nullptr};
+    const clap_plugin_params_t *params{nullptr};
+    const clap_plugin_state_t *state{nullptr};
+    const clap_plugin_tail_t *tail{nullptr};
+    const TestBridge *tb{nullptr};
+    double sr{48000}, beats{0}, tempo{120};
+    bool playing{true};
+    long steady{0};
+    int maxBlock{512};
+    std::vector<float> il, ir, ol, orr;
+    // stats of the last run
+    double worstSec{0}, peak{0};
+    long nonFinite{0};
+    std::vector<double> blockSec;
+    bool timeBlocks{false};
+
+    void open(double rate, int maxB)
+    {
+        sr = rate, maxBlock = maxB;
+        p = fac->create_plugin(fac, &host, desc->id);
+        p->init(p);
+        params = (const clap_plugin_params_t *)p->get_extension(p, CLAP_EXT_PARAMS);
+        state = (const clap_plugin_state_t *)p->get_extension(p, CLAP_EXT_STATE);
+        tail = (const clap_plugin_tail_t *)p->get_extension(p, CLAP_EXT_TAIL);
+        tb = (const TestBridge *)p->get_extension(p, "com.otiskanno.patter/test-bridge");
+        p->activate(p, sr, 1, (uint32_t)maxBlock);
+        p->start_processing(p);
+        il.assign((size_t)maxBlock, 0.f), ir = il, ol = il, orr = il;
+    }
+    void close() { p->stop_processing(p); p->deactivate(p); p->destroy(p); p = nullptr; }
+    void send(const std::string &m) { tb->send(p, m.c_str()); }
+    // one process() call of n frames (n <= maxBlock)
+    void block(int n, const std::function<float(long)> &in, EventList *ev, std::vector<float> *out = nullptr)
+    {
+        for (int i = 0; i < n; ++i) il[(size_t)i] = ir[(size_t)i] = in(steady + i);
+        float *ins[2] = {il.data(), ir.data()}, *outs[2] = {ol.data(), orr.data()};
+        clap_audio_buffer_t bi{}, bo{};
+        bi.data32 = ins, bi.channel_count = 2, bo.data32 = outs, bo.channel_count = 2;
+        clap_event_transport_t tr{};
+        tr.header = {sizeof(tr), 0, CLAP_CORE_EVENT_SPACE_ID, CLAP_EVENT_TRANSPORT, 0};
+        tr.flags = CLAP_TRANSPORT_HAS_TEMPO | CLAP_TRANSPORT_HAS_BEATS_TIMELINE | (playing ? CLAP_TRANSPORT_IS_PLAYING : 0);
+        tr.tempo = tempo, tr.song_pos_beats = (clap_beattime)std::llround(beats * CLAP_BEATTIME_FACTOR);
+        EventList empty;
+        if (ev) ev->sort();
+        clap_process_t pr{};
+        pr.steady_time = steady, pr.frames_count = (uint32_t)n, pr.transport = &tr;
+        pr.audio_inputs = &bi, pr.audio_outputs = &bo, pr.audio_inputs_count = pr.audio_outputs_count = 1;
+        pr.in_events = (ev ? ev : &empty)->list(), pr.out_events = &outEvents;
+        const auto t0 = std::chrono::steady_clock::now();
+        tInAudio = true;
+        p->process(p, &pr);
+        tInAudio = false;
+        const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        worstSec = std::max(worstSec, s);
+        if (timeBlocks) blockSec.push_back(s);
+        for (int i = 0; i < n; ++i)
+        {
+            const float a = ol[(size_t)i], b = orr[(size_t)i];
+            if (!std::isfinite(a) || !std::isfinite(b)) ++nonFinite;
+            else peak = std::max(peak, (double)std::max(std::fabs(a), std::fabs(b)));
+            if (out) out->push_back(a), out->push_back(b);
+        }
+        steady += n;
+        if (playing) beats += n / sr * tempo / 60.0;
+    }
+    void run(long frames, int blk, const std::function<float(long)> &in, std::vector<float> *out = nullptr)
+    {
+        for (long pos = 0; pos < frames; pos += blk) block((int)std::min<long>(blk, frames - pos), in, nullptr, out);
+    }
+    std::string save()
+    {
+        Mem m;
+        clap_ostream_t o{&m, memWrite};
+        state->save(p, &o);
+        return m.s;
+    }
+    bool load(const std::string &s)
+    {
+        Mem m{s, 0};
+        clap_istream_t i{&m, memRead};
+        return state->load(p, &i);
+    }
+    std::vector<clap_param_info_t> infos()
+    {
+        std::vector<clap_param_info_t> v;
+        for (uint32_t k = 0; k < params->count(p); ++k) { clap_param_info_t in{}; params->get_info(p, k, &in); v.push_back(in); }
+        return v;
+    }
+};
+
+static float plucks(long i, double sr)
+{
+    // a decaying tone every half second, changing note, for the first 4 s
+    const long per = (long)(sr / 2), k = i / per, j = i % per;
+    if (i > (long)(sr * 4)) return 0.f;
+    const double f = 220.0 * std::pow(2.0, ((k * 5) % 12) / 12.0);
+    return (float)(0.4 * std::sin(6.283185307 * f * j / sr) * std::exp(-j / (sr / 8)));
+}
+static double randValue(const clap_param_info_t &pi, Rng &r)
+{
+    const double x = r.u();
+    double v = x < 0.15 ? pi.min_value : x < 0.3 ? pi.max_value : pi.min_value + r.u() * (pi.max_value - pi.min_value);
+    if (pi.flags & CLAP_PARAM_IS_STEPPED) v = std::round(v);
+    return v;
+}
+static bool skipParam(const clap_param_info_t &pi)
+{
+    // Clear empties the echoes on purpose; MIDI Rec waits for notes; neither is a sound setting
+    return !std::strcmp(pi.name, "Clear") || !std::strcmp(pi.name, "MIDI Rec");
+}
+static int numFactory(Inst &I)
+{
+    // the window's first message lists the factory presets
+    I.send("hello");
+    std::string u;
+    for (int q = 0; q < 8; ++q) if (const char *x = I.tb->poll(I.p)) u += x;
+    const size_t a = u.find("\"factoryPresets\":[");
+    if (a == std::string::npos) return 17;
+    const size_t b = u.find("]", a);
+    int n = 0;
+    for (size_t i = a; i < b; ++i) n += u[i] == '{';
+    return n;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2) { std::printf("usage: v049_strict path/to/Patter.clap [quick]\n"); return 2; }
+    const bool quick = argc > 2 && !std::strcmp(argv[2], "quick");
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    void *lib = dlopen(argv[1], RTLD_NOW);
+    if (!lib) { std::printf("FAIL  could not load %s\n", argv[1]); return 1; }
+    auto *entry = (const clap_plugin_entry_t *)dlsym(lib, "clap_entry");
+    entry->init(argv[1]);
+    fac = (const clap_plugin_factory_t *)entry->get_factory(CLAP_PLUGIN_FACTORY_ID);
+    desc = fac->get_plugin_descriptor(fac, 0);
+
+    Inst probe;
+    probe.open(48000, 512);
+    const auto ps = probe.infos();
+    const int nPresets = numFactory(probe);
+    probe.close();
+    std::vector<clap_param_info_t> sound;
+    for (auto &pi : ps) if (!skipParam(pi)) sound.push_back(pi);
+    std::printf("%zu parameters, %d presets (factory + patterns)\n", ps.size(), nPresets);
+    if (kCountsAllocs) // the count must see the plugin's own allocations, or a pass means nothing
+    {
+        Inst I;
+        I.open(48000, 512);
+        gAudioAllocs = 0, tInAudio = true;
+        I.send("hello");
+        tInAudio = false;
+        check(gAudioAllocs.load() > 0, "self-check: the allocation counter sees the plugin's allocations", fmt("(%ld counted in a window message)", gAudioAllocs.load()));
+        I.close();
+    }
+
+    // ---- 1-3: every preset, random automation, notes, CC, transport jumps
+    {
+        long allocs = 0, nonFinite = 0;
+        double peak = 0;
+        std::string worstPreset;
+        const int nRandom = quick ? 6 : 30;
+        gAudioAllocs = 0;
+        for (int t = -1; t < nPresets + nRandom; ++t)
+        {
+            Rng r{(uint64_t)(t + 7) * 2654435761ull};
+            Inst I;
+            I.open(48000, 1024);
+            if (t >= 0 && t < nPresets) I.send("preset factory " + std::to_string(t));
+            if (t >= nPresets) // random settings everywhere
+            {
+                EventList ev;
+                for (int k = 0; k < 120; ++k) { const auto &pi = sound[(size_t)r.i((int)sound.size())]; ev.param(0, pi.id, randValue(pi, r)); }
+                I.block(64, [&](long i) { return plucks(i, I.sr); }, &ev);
+            }
+            I.run(48000, 256, [&](long i) { return plucks(i, I.sr); }); // let the lanes start; allocation counts from here
+            const long before = gAudioAllocs.load();
+            const int blocks = quick ? 120 : 400;
+            for (int b = 0; b < blocks; ++b)
+            {
+                EventList ev;
+                const int n = 1 + r.i(1024);
+                for (int k = 0, m = r.i(6); k < m; ++k) { const auto &pi = sound[(size_t)r.i((int)sound.size())]; ev.param((uint32_t)r.i(n), pi.id, randValue(pi, r)); }
+                if (r.u() < 0.1) ev.note((uint32_t)r.i(n), true, 36 + r.i(48), 0.2 + 0.8 * r.u());
+                if (r.u() < 0.1) ev.note((uint32_t)r.i(n), false, 36 + r.i(48), 0);
+                if (r.u() < 0.05) ev.midi((uint32_t)r.i(n), 0xB0, (uint8_t)r.i(120), (uint8_t)r.i(128));
+                if (r.u() < 0.02) I.beats = r.u() * 64, I.playing = r.u() < 0.8; // a jump in the song, or stop
+                if (r.u() < 0.01) I.tempo = 60 + r.u() * 140;
+                I.block(n, [&](long i) { return plucks(i % (long)(I.sr * 4), I.sr); }, &ev);
+            }
+            const long a = gAudioAllocs.load() - before;
+            if (a > 0 && worstPreset.empty()) worstPreset = t < 0 ? "default" : t < nPresets ? fmt("preset %d", t) : fmt("random settings %d", t - nPresets);
+            allocs += a, nonFinite += I.nonFinite, peak = std::max(peak, I.peak);
+            I.close();
+        }
+        if (kCountsAllocs)
+            check(allocs == 0, "no allocation inside process() (every preset, random settings, automation, notes, CC, transport jumps)",
+                  fmt("(%ld allocations%s%s)", allocs, worstPreset.empty() ? "" : ", first in ", worstPreset.c_str()));
+        else
+            std::printf("--    allocation count not measured on this platform\n");
+        check(nonFinite == 0, "every output sample finite", fmt("(%ld non-finite, peak %.2f = %+.1f dBFS)", nonFinite, peak, 20 * std::log10(std::max(peak, 1e-9))));
+        check(nRescanAudio == 0 && nFlushReqAudio == 0 && nDirtyAudio == 0 && nLatencyChangedAudio == 0, "no [main-thread] host call from inside process()",
+              fmt("(rescan %d, request_flush %d, mark_dirty %d, latency changed %d)", nRescanAudio.load(), nFlushReqAudio.load(), nDirtyAudio.load(), nLatencyChangedAudio.load()));
+    }
+
+    // ---- 4: state load tells the host the values changed
+    {
+        Rng r{99};
+        Inst A, B;
+        A.open(48000, 512), B.open(48000, 512);
+        EventList ev;
+        for (auto &pi : sound) if (r.u() < 0.5) ev.param(0, pi.id, randValue(pi, r));
+        A.block(512, [](long) { return 0.f; }, &ev);
+        const std::string s = A.save();
+        const int r0 = nRescan.load();
+        const bool ok = B.load(s);
+        int same = 0, diff = 0;
+        for (auto &pi : ps)
+        {
+            double va = 0, vb = 0;
+            A.params->get_value(A.p, pi.id, &va), B.params->get_value(B.p, pi.id, &vb);
+            (std::fabs(va - vb) < 1e-6 ? same : diff)++;
+        }
+        check(ok && diff == 0, "state round trip: every parameter value comes back", fmt("(%d same, %d different)", same, diff));
+        check(nRescan.load() > r0, "after a state load the plugin asks the host to re-read its values (params rescan)",
+              "(a VST3 host otherwise keeps showing, and sending back, the values from before the load)");
+        A.close(), B.close();
+    }
+
+    // ---- 5: the tail
+    {
+        Inst I;
+        I.open(48000, 512);
+        check(I.tail != nullptr, "the plugin reports its tail (clap tail extension)", "(without it the VST3 says there is none, and hosts may cut the echoes off)");
+        if (I.tail)
+        {
+            std::vector<float> out;
+            I.block(512, [&](long i) { return i < 4800 ? plucks(i, I.sr) : 0.f; }, nullptr, &out); // the default sound, a short pluck
+            I.run(4800, 512, [&](long i) { return i < 4800 ? plucks(i, I.sr) : 0.f; }, &out);
+            const uint32_t t = I.tail->get(I.p);
+            const bool finite = t < INT32_MAX;
+            check(finite && t > 0, "default sound: a finite tail", fmt("(%u samples = %.2f s)", t, t / 48000.0));
+            if (finite && t > 0)
+            {
+                out.clear();
+                I.run((long)t, 512, [](long) { return 0.f; }, &out); // the tail itself
+                std::vector<float> after;
+                I.run(48000, 512, [](long) { return 0.f; }, &after); // then one more second
+                double pk = 0;
+                for (float x : after) pk = std::max(pk, (double)std::fabs(x));
+                check(pk < 1e-4, "after the reported tail the output is silent (under -80 dBFS)", fmt("(peak %.1f dBFS)", 20 * std::log10(std::max(pk, 1e-12))));
+            }
+            // feedback at 105 %: the echoes never end, so the tail must say so
+            for (auto &pi : ps)
+                if (!std::strcmp(pi.name, "Feedback"))
+                {
+                    EventList ev;
+                    ev.param(0, pi.id, 1.05);
+                    I.block(512, [](long) { return 0.f; }, &ev);
+                }
+            I.run(4096, 512, [](long) { return 0.f; });
+            check(I.tail->get(I.p) >= INT32_MAX, "feedback over 100 %: the tail is infinite", fmt("(%u)", I.tail->get(I.p)));
+        }
+        I.close();
+    }
+
+    // ---- 6: sample rates and block sizes
+    {
+        const double rates[] = {22050, 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000};
+        const int maxBlocks[] = {1, 32, 4096, 8192};
+        std::string bad;
+        for (double sr : rates)
+            for (int mb : maxBlocks)
+            {
+                if (quick && mb != 4096) continue;
+                Inst I;
+                I.open(sr, mb);
+                I.send("preset factory 9");
+                Rng r{(uint64_t)sr + (uint64_t)mb};
+                const long frames = (long)(sr * (mb == 1 ? 0.1 : 1.0));
+                for (long pos = 0; pos < frames;)
+                {
+                    const int n = 1 + r.i(mb);
+                    I.block(n, [&](long i) { return plucks(i, sr); }, nullptr);
+                    pos += n;
+                }
+                if (I.nonFinite) bad += fmt(" %.0f/%d", sr, mb);
+                I.close();
+            }
+        check(bad.empty(), "22.05-384 kHz, max blocks 1-8192, random block lengths: runs and stays finite", bad.empty() ? "" : "(bad:" + bad + ")");
+    }
+
+    // ---- 7: CPU spikes when one setting changes
+    if (!quick)
+    {
+        const double blockSec = 128 / 48000.0;
+        struct Spike { double worst; std::string name; double v; };
+        std::vector<Spike> spikes;
+        for (int presetIdx : {-1, 9})
+        {
+            for (auto &pi : sound)
+            {
+                Inst I;
+                I.open(48000, 128);
+                if (presetIdx >= 0) I.send("preset factory " + std::to_string(presetIdx));
+                I.run(48000, 128, [&](long i) { return plucks(i, I.sr); });
+                I.timeBlocks = true;
+                I.run(128 * 40, 128, [&](long i) { return plucks(i, I.sr); });
+                std::vector<double> steady = I.blockSec;
+                std::sort(steady.begin(), steady.end());
+                const double med = steady[steady.size() / 2];
+                I.blockSec.clear();
+                Rng r{pi.id * 31ull + 5};
+                double worst = 0, v = 0;
+                for (int k = 0; k < 6; ++k)
+                {
+                    EventList ev;
+                    v = randValue(pi, r);
+                    ev.param(0, pi.id, v);
+                    I.block(128, [&](long i) { return plucks(i, I.sr); }, &ev);
+                    I.run(128 * 7, 128, [&](long i) { return plucks(i, I.sr); });
+                }
+                for (double s : I.blockSec) worst = std::max(worst, s);
+                spikes.push_back({worst / blockSec, fmt("%s%s", pi.name, presetIdx >= 0 ? " (preset 9)" : ""), med / blockSec});
+                I.close();
+            }
+        }
+        std::sort(spikes.begin(), spikes.end(), [](auto &a, auto &b) { return a.worst > b.worst; });
+        std::printf("--    worst block after one setting changes (128 samples at 48 kHz; 100 %% = a dropout):\n");
+        for (size_t k = 0; k < std::min<size_t>(15, spikes.size()); ++k)
+            std::printf("        %6.0f %%  %s (steady median %.0f %%)\n", 100 * spikes[k].worst, spikes[k].name.c_str(), 100 * spikes[k].v);
+        int over = 0;
+        for (auto &s : spikes) over += s.worst > 0.7;
+        if (over) warn("settings whose change makes one 128-sample block take over 70 % of its time", fmt("(%d; the list above)", over));
+        else check(true, "no setting change makes a 128-sample block take over 70 % of its time");
+    }
+
+    // ---- 8: two writers to the host's event queue
+    {
+        Inst I;
+        I.open(48000, 256);
+        clap_id clearId = 0, mixId = 0;
+        for (auto &pi : ps) { if (!std::strcmp(pi.name, "Clear")) clearId = pi.id; if (!std::strcmp(pi.name, "Mix")) mixId = pi.id; }
+        nGestureBegin = 0, nGestureEnd = 0;
+        std::atomic<bool> stop{false};
+        std::thread audio([&] {
+            while (!stop)
+            {
+                EventList ev;
+                ev.param(0, clearId, 1.0); // Clear springs back: the audio thread reports it to the host
+                I.block(64, [](long) { return 0.f; }, &ev);
+            }
+        });
+        for (int k = 0; k < 3000; ++k) // the window: a knob dragged (begin, set, end), at a pace a hand could manage
+        {
+            I.send(fmt("begin %u", mixId)), I.send(fmt("set %u %.3f", mixId, 0.2 + 0.6 * (k % 10) / 10.0)), I.send(fmt("end %u", mixId));
+            std::this_thread::sleep_for(std::chrono::microseconds(150));
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        stop = true;
+        audio.join();
+        I.run(64 * 40, 64, [](long) { return 0.f; }); // drain
+        check(nGestureBegin == nGestureEnd && nGestureBegin == 3000, "every gesture the window starts reaches the host and ends",
+              fmt("(begins %d, ends %d, of 3000)", nGestureBegin.load(), nGestureEnd.load()));
+        I.close();
+    }
+
+    entry->deinit();
+    std::printf(fails ? "%d FAILED, %d warnings\n" : "all passed, %d warnings\n", fails ? fails : warns, warns);
+    return fails ? 1 : 0;
+}
