@@ -400,30 +400,30 @@ int main(int argc, char **argv)
         A.close(), B.close();
     }
 
-    // ---- 5: the tail
+    // ---- 5: the tail. Patter's echoes can last for ever (Feedback to 110 %, Freeze, Climb, the Resonator): the tail is
+    // either finite and true for the settings, or infinite. It must never be announced as changed while running: through
+    // clap-wrapper a VST3 host then restarts the plugin (from the audio thread), which clears the echoes.
     {
         Inst I;
         I.open(48000, 512);
         check(I.tail != nullptr, "the plugin reports its tail (clap tail extension)", "(without it the VST3 says there is none, and hosts may cut the echoes off)");
         if (I.tail)
         {
+            const int changed0 = nTailChanged.load();
+            const uint32_t t0 = I.tail->get(I.p);
             std::vector<float> out;
-            I.block(512, [&](long i) { return i < 4800 ? plucks(i, I.sr) : 0.f; }, nullptr, &out); // the default sound, a short pluck
-            I.run(4800, 512, [&](long i) { return i < 4800 ? plucks(i, I.sr) : 0.f; }, &out);
-            const uint32_t t = I.tail->get(I.p);
-            const bool finite = t < INT32_MAX;
-            check(finite && t > 0, "default sound: a finite tail", fmt("(%u samples = %.2f s)", t, t / 48000.0));
-            if (finite && t > 0)
-            {
-                out.clear();
-                I.run((long)t, 512, [](long) { return 0.f; }, &out); // the tail itself
-                std::vector<float> after;
-                I.run(48000, 512, [](long) { return 0.f; }, &after); // then one more second
-                double pk = 0;
-                for (float x : after) pk = std::max(pk, (double)std::fabs(x));
-                check(pk < 1e-4, "after the reported tail the output is silent (under -80 dBFS)", fmt("(peak %.1f dBFS)", 20 * std::log10(std::max(pk, 1e-12))));
-            }
-            // feedback at 105 %: the echoes never end, so the tail must say so
+            I.run(4800, 512, [&](long i) { return i < 4800 ? plucks(i, I.sr) : 0.f; }, &out); // the default sound, a short pluck
+            const bool infinite = t0 >= INT32_MAX;
+            const long wait = infinite ? (long)(48000 * 30) : (long)t0;
+            out.clear();
+            I.run(wait, 512, [](long) { return 0.f; }, &out);
+            std::vector<float> after;
+            I.run(48000, 512, [](long) { return 0.f; }, &after);
+            double pk = 0;
+            for (float x : after) pk = std::max(pk, (double)std::fabs(x));
+            check(pk < 1e-4, infinite ? "infinite tail; the default sound still dies away to silence (under -80 dBFS within 30 s), so bounces end"
+                                      : "after the reported tail the output is silent (under -80 dBFS)",
+                  fmt("(tail %s, peak after %.1f dBFS)", infinite ? "infinite" : fmt("%.2f s", t0 / 48000.0).c_str(), 20 * std::log10(std::max(pk, 1e-12))));
             for (auto &pi : ps)
                 if (!std::strcmp(pi.name, "Feedback"))
                 {
@@ -432,7 +432,9 @@ int main(int argc, char **argv)
                     I.block(512, [](long) { return 0.f; }, &ev);
                 }
             I.run(4096, 512, [](long) { return 0.f; });
-            check(I.tail->get(I.p) >= INT32_MAX, "feedback over 100 %: the tail is infinite", fmt("(%u)", I.tail->get(I.p)));
+            const uint32_t t1 = I.tail->get(I.p);
+            check(t1 >= INT32_MAX, "feedback over 100 %: the tail is infinite", fmt("(%u)", t1));
+            check(nTailChanged.load() == changed0, "the tail is never announced as changed while running", fmt("(%d announcements)", nTailChanged.load() - changed0));
         }
         I.close();
     }

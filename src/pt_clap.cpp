@@ -2154,6 +2154,11 @@ const clap_plugin_note_ports_t extNotePorts = {notePortsCount, notePortsGet};
 // no latency: every tap reads at least 64 samples behind the write head (Smooth's latency is taken off its delay)
 uint32_t latencyGet(const clap_plugin_t *) { return 0; }
 const clap_plugin_latency_t extLatency = {latencyGet};
+// v0.4.9: the tail. Echoes can last for ever (Feedback up to 110 %, Freeze, Climb, the Resonator), so it is infinite, and it
+// never changes: the host is never told it changed (through clap-wrapper a VST3 host would restart the plugin, clearing the
+// echoes). Without it the VST3 reported no tail at all, and hosts that pause quiet plugins could cut the echoes off.
+uint32_t tailGet(const clap_plugin_t *) { return UINT32_MAX; }
+const clap_plugin_tail_t extTail = {tailGet};
 
 // ----- the plugin itself
 bool plInit(const clap_plugin_t *p)
@@ -2950,6 +2955,8 @@ const void *plExtension(const clap_plugin_t *, const char *id)
         return &extPorts;
     if (!std::strcmp(id, CLAP_EXT_LATENCY))
         return &extLatency;
+    if (!std::strcmp(id, CLAP_EXT_TAIL))
+        return &extTail;
     if (!std::strcmp(id, CLAP_EXT_NOTE_PORTS))
         return &extNotePorts;
     if (!std::strcmp(id, CLAP_EXT_GUI) && tcgui::available())
