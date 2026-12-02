@@ -547,6 +547,15 @@ bool textValue(const ParamDef &d, const char *text, double &out)
 }
 
 // ---------------------------------------------------------------------------
+// v0.4.9: true while this thread is inside process() or params flush (the audio side); push() picks its queue by it
+static thread_local bool tAudioSide = false;
+struct AudioSide
+{
+    bool was;
+    AudioSide() : was(tAudioSide) { tAudioSide = true; }
+    ~AudioSide() { tAudioSide = was; }
+};
+
 struct Plugin
 {
     clap_plugin_t clap{};
@@ -703,11 +712,17 @@ struct Plugin
     struct GuiBridge;
     GuiBridge *bridge{nullptr};
     std::string presetName;
-    // changes made in the window, on their way to the host
+    // changes on their way to the host. v0.4.9: one queue per writer, so each has one writer and one reader: the window
+    // (main thread) and the audio side (process and flush: Clear springing back, MIDI Learn). One shared queue could lose
+    // or tear an event when both wrote at once (a lost gesture end leaves a host's automation recording stuck).
     struct GuiEvent { uint16_t type; clap_id id; double value; };
-    static constexpr size_t qSize = 1024;
-    GuiEvent q[qSize];
-    std::atomic<size_t> qHead{0}, qTail{0};
+    struct Ring
+    {
+        static constexpr size_t size = 1024;
+        GuiEvent q[size];
+        std::atomic<size_t> head{0}, tail{0};
+    };
+    Ring qMain, qAudio;
 
     Plugin()
     {
@@ -1132,18 +1147,24 @@ struct Plugin
 
     void push(uint16_t type, clap_id id, double v)
     {
-        size_t h = qHead.load(std::memory_order_relaxed), n = (h + 1) % qSize;
-        if (n == qTail.load(std::memory_order_acquire))
+        Ring &r = tAudioSide ? qAudio : qMain;
+        size_t h = r.head.load(std::memory_order_relaxed), n = (h + 1) % Ring::size;
+        if (n == r.tail.load(std::memory_order_acquire))
             return;
-        q[h] = {type, id, v};
-        qHead.store(n, std::memory_order_release);
+        r.q[h] = {type, id, v};
+        r.head.store(n, std::memory_order_release);
     }
     void sendGuiEvents(const clap_output_events_t *out)
     {
-        size_t t = qTail.load(std::memory_order_relaxed);
-        while (t != qHead.load(std::memory_order_acquire))
+        drain(qMain, out);
+        drain(qAudio, out);
+    }
+    static void drain(Ring &r, const clap_output_events_t *out)
+    {
+        size_t t = r.tail.load(std::memory_order_relaxed);
+        while (t != r.head.load(std::memory_order_acquire))
         {
-            const auto &e = q[t];
+            const auto &e = r.q[t];
             if (out)
             {
                 if (e.type == 0)
@@ -1161,9 +1182,9 @@ struct Plugin
                     out->try_push(out, &ev.header);
                 }
             }
-            t = (t + 1) % qSize;
+            t = (t + 1) % Ring::size;
         }
-        qTail.store(t, std::memory_order_release);
+        r.tail.store(t, std::memory_order_release);
     }
     // MIDI Learn writes a parameter as a 0..1 position
     float pos01(int i) const
@@ -2111,6 +2132,7 @@ bool paramsTextToValue(const clap_plugin_t *p, clap_id id, const char *text, dou
 void paramsFlush(const clap_plugin_t *p, const clap_input_events_t *in, const clap_output_events_t *out)
 {
     auto *pl = self(p);
+    AudioSide side;
     pl->sendGuiEvents(out);
     const uint32_t n = in ? in->size(in) : 0;
     for (uint32_t i = 0; i < n; ++i)
@@ -2200,6 +2222,7 @@ clap_process_status plProcess(const clap_plugin_t *p, const clap_process_t *proc
 {
     auto *pl = self(p);
     ScopedNoDenormals noDenormals;
+    AudioSide side;
     const uint32_t frames = proc->frames_count;
     const float *inL = nullptr, *inR = nullptr;
     if (proc->audio_inputs_count > 0 && proc->audio_inputs[0].data32 && proc->audio_inputs[0].channel_count > 0)

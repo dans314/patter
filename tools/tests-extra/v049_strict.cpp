@@ -1,5 +1,5 @@
 // Patter: the strict host test (v0.4.9). Loads the built CLAP the way a DAW does and checks what a DAW relies on.
-//   v049_strict path/to/Patter.clap [quick]
+//   v049_strict path/to/Patter.clap [quick|full] [sections, e.g. 48]
 // 1. No allocation inside process(), for every factory preset and random settings, with sample-accurate automation,
 //    notes, MIDI CC and transport jumps (Linux only: the count needs the host's operator new to stand in for the plugin's).
 // 2. Every output sample finite; peaks reported.
@@ -300,6 +300,8 @@ int main(int argc, char **argv)
 {
     if (argc < 2) { std::printf("usage: v049_strict path/to/Patter.clap [quick]\n"); return 2; }
     const bool quick = argc > 2 && !std::strcmp(argv[2], "quick");
+    const std::string only = argc > 3 ? argv[3] : "12345678";
+    auto want = [&](int k) { return only.find((char)('0' + k)) != std::string::npos; };
     setvbuf(stdout, nullptr, _IONBF, 0);
     void *lib = dlopen(argv[1], RTLD_NOW);
     if (!lib) { std::printf("FAIL  could not load %s\n", argv[1]); return 1; }
@@ -328,6 +330,7 @@ int main(int argc, char **argv)
     }
 
     // ---- 1-3: every preset, random automation, notes, CC, transport jumps
+    if (want(1))
     {
         long allocs = 0, nonFinite = 0;
         double peak = 0;
@@ -377,6 +380,7 @@ int main(int argc, char **argv)
     }
 
     // ---- 4: state load tells the host the values changed
+    if (want(4))
     {
         Rng r{99};
         Inst A, B;
@@ -403,6 +407,7 @@ int main(int argc, char **argv)
     // ---- 5: the tail. Patter's echoes can last for ever (Feedback to 110 %, Freeze, Climb, the Resonator): the tail is
     // either finite and true for the settings, or infinite. It must never be announced as changed while running: through
     // clap-wrapper a VST3 host then restarts the plugin (from the audio thread), which clears the echoes.
+    if (want(5))
     {
         Inst I;
         I.open(48000, 512);
@@ -440,6 +445,7 @@ int main(int argc, char **argv)
     }
 
     // ---- 6: sample rates and block sizes
+    if (want(6))
     {
         const double rates[] = {22050, 44100, 48000, 88200, 96000, 176400, 192000, 352800, 384000};
         const int maxBlocks[] = {1, 32, 4096, 8192};
@@ -466,7 +472,7 @@ int main(int argc, char **argv)
     }
 
     // ---- 7: CPU spikes when one setting changes
-    if (!quick)
+    if (!quick && want(7))
     {
         const double blockSec = 128 / 48000.0;
         struct Spike { double worst; std::string name; double v; };
@@ -511,6 +517,7 @@ int main(int argc, char **argv)
     }
 
     // ---- 8: two writers to the host's event queue
+    if (want(8))
     {
         Inst I;
         I.open(48000, 256);
