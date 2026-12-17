@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           gh release download v1.0.4 --repo Tracktion/pluginval --pattern "pluginval_Windows.zip" --dir tools-dl
-          unzip -q -o tools-dl/pluginval_Windows.zip -d tools-dl/pluginval
+          mkdir -p tools-dl/pluginval && /c/Windows/System32/tar.exe -xf tools-dl/pluginval_Windows.zip -C tools-dl/pluginval # (the runner has no unzip)
           pv=$(find tools-dl/pluginval -iname "pluginval.exe" | head -1)
           set +e
           "$pv" --strictness-level 10 --skip-gui-tests --timeout-ms 900000 --sample-rates 44100,48000,96000,192000 \
@@ -122,7 +122,7 @@ jobs:
           gh release download --repo free-audio/clap-validator --pattern "*indows*" --dir tools-dl/cv || true
           f=$(ls tools-dl/cv 2>/dev/null | head -1)
           if [ -n "$f" ]; then
-            case "$f" in *.zip) unzip -q -o "tools-dl/cv/$f" -d tools-dl/cv ;; *.tar.gz) tar xzf "tools-dl/cv/$f" -C tools-dl/cv ;; esac
+            case "$f" in *.zip) /c/Windows/System32/tar.exe -xf "tools-dl/cv/$f" -C tools-dl/cv ;; *.tar.gz) tar xzf "tools-dl/cv/$f" -C tools-dl/cv ;; esac
           fi
           cv=$(find tools-dl/cv -iname "clap-validator*.exe" | head -1)
           if [ -z "$cv" ]; then cargo install clap-validator --root tools-dl/cargo > logs/clap-validator-build.txt 2>&1; cv=$(find tools-dl/cargo -iname "clap-validator*.exe" | head -1); fi
@@ -154,11 +154,14 @@ jobs:
         with:
           name: Patter-v${{ env.PT_VER }}-windows
           path: Patter-v${{ env.PT_VER }}-windows.zip
-      - name: Verdict (fails if any validator failed)
+      - name: Verdict (fails if any validator failed, or did not run)
         shell: bash
         run: |
           cat logs/results.txt
-          ! grep -E "exit [1-9]" logs/results.txt
+          for t in "pluginval strictness 10" "pluginval with the window" "VST3 validator" "CLAP validator"; do
+            grep -q "^$t: exit" logs/results.txt || { echo "$t did not run"; exit 1; }
+          done
+          ! grep -E "exit -?[1-9]" logs/results.txt
       - name: Put the zip in downloads/ (main, or a run started by hand; only when everything passed)
         if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
         shell: bash
