@@ -399,6 +399,41 @@ int main()
         std::snprintf(d, sizeof d, "(off %.1e, 4-bit grit %.3f, drive %.3f)", dA, dB, dC);
         check(dA < 1e-4 && dB > 0.02 && dC > 0.02, "Grit and Drive change the echoes, and leave them alone at zero", d);
     }
+    // ----- the drives leave no constant offset (Push, Fuzz, Rectify and a lopsided Fold used to); turned off, the echo is exact again
+    {
+        double worst = 0, jump = 0, back = 0;
+        int worstType = 0;
+        for (int type = 0; type < numDriveTypes; ++type)
+        {
+            Rig r;
+            r.P.mix = 1.f, r.P.driveType = type, r.P.driveAmt = 0.8f, r.P.dx.bias = 0.6f, r.P.dx.sym = 0.6f;
+            r.e->setPattern(0, onePattern(1.f, 0));
+            auto tone = [](size_t from, size_t n) {
+                std::vector<float> s(n);
+                for (size_t i = 0; i < n; ++i)
+                    s[i] = 0.4f * (float)std::sin(2 * kPi * 220.0 * (double)(from + i) / SR);
+                return s;
+            };
+            const size_t on = (size_t)(SR * 3), off = (size_t)(SR * 2);
+            auto y = r.run(tone(0, on), on);
+            double dc = 0;
+            const size_t from = (size_t)(SR * 2);
+            for (size_t i = from; i < on; ++i)
+                dc += y[i];
+            dc = std::fabs(dc / (double)(on - from));
+            if (dc > worst)
+                worst = dc, worstType = type;
+            r.P.driveAmt = 0.f;
+            auto z = r.run(tone(on, off), off);
+            for (size_t i = 64; i < off; ++i) // what the blocker held fades: no step once the drive is out
+                jump = std::max(jump, (double)std::fabs(z[i] - z[i - 1]));
+            for (size_t i = off - 4800; i < off; ++i)
+                back = std::max(back, std::fabs(z[i] - 0.4 * std::sin(2 * kPi * 220.0 * (double)(on + i - 24000) / SR)));
+        }
+        char d[128];
+        std::snprintf(d, sizeof d, "(largest %.5f, %s; switched off: largest step %.4f, then %.1e from the clean echo)", worst, driveName(worstType), jump, back);
+        check(worst < 0.002 && jump < 0.02 && back < 1e-4, "No drive leaves a constant offset, and switching it off is clean", d);
+    }
     // ----- Sway: drops cling and slide; the echoes move, and stay finite
     {
         Rig r;

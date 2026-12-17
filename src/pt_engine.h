@@ -388,6 +388,7 @@ class Engine
         if (SpecLane::snapToScaleFn != snapToScale) // v0.4.9: written once, by the first prepare, before any lane runs
             SpecLane::snapToScaleFn = snapToScale;
         driveToneA = 1.f - std::exp(-2.f * 3.14159265f * 1200.f / (float)sampleRate);
+        driveDcA = 1.f - std::exp(-2.f * 3.14159265f * 5.f / (float)sampleRate);
         (void)shapeTables(), (void)HalfBand::even(); // v0.4.9: the shared tables are built here, not on the audio thread
         {
             int rn = 1;
@@ -573,6 +574,7 @@ class Engine
         float yb[kCtl]{};           // this block's samples
         Oversampler osd;            // Drive, 2x or 4x
         float dtLp{0};              // v0.4.3: Drive Tone's split
+        float dcLp{0};              // the offset a lopsided drive leaves, followed below 5 Hz and taken out
         float *rb{nullptr};         // ratchets: this tap's recent output
         int rpos{0}, rNow{1}, rn{0};
         int rWritten{0};            // v0.4.9: samples written to the ring since a clear (older ones read as silence)
@@ -589,7 +591,7 @@ class Engine
             cur = -1, dLast = -1, lastTick = std::numeric_limits<int64_t>::min(), lastSeam = lastAttack = -1000000;
             window = std::numeric_limits<int64_t>::min(), gate = 0, windows = 0, pass = true;
             line = linePrev = -1, lineXf = 1, ic1 = ic2 = 0, peak = 0, stSet = false;
-            sp.reset(), grit.reset(), zp.reset(), res.reset(), osd.s1.reset(), osd.s2.reset(), rNow = 1, dtLp = 0;
+            sp.reset(), grit.reset(), zp.reset(), res.reset(), osd.s1.reset(), osd.s2.reset(), rNow = 1, dtLp = 0, dcLp = 0;
             rWritten = 0; // v0.4.9: the ring is not zeroed; what it held reads as silence
         }
     };
@@ -1520,7 +1522,7 @@ class Engine
                     const float spaceT = P.spaceOn ? std::clamp(P.spaceMix, 0.f, 1.f) : 0.f;
                     float pk = 0;
                     const bool driven = da > 0.0005f;
-                    if (!driven && v.grit.mix <= 0.f && v.grit.noise <= 0.f && spaceT == 0.f && v.spaceW == 0.f)
+                    if (!driven && v.dcLp == 0.f && v.grit.mix <= 0.f && v.grit.noise <= 0.f && spaceT == 0.f && v.spaceW == 0.f)
                     {
                         // no drive, grit or Space on this tap: only its gain and pan (the sums below, without what does nothing)
                         float pk4[4]{};
@@ -1549,9 +1551,18 @@ class Engine
                         continue;
                     }
                     const DriveSet ds(P.driveType, da);
+                    const bool blockDc = driven && driveMakesDc(P.driveType, P.dx);
+                    if (!blockDc && std::fabs(v.dcLp) < 1e-6f)
+                        v.dcLp = 0.f;
                     for (int j = 0; j < n; ++j)
                     {
                         float x = !driven ? v.yb[j] : v.osd.run(v.yb[j], [&](float u) { return ds.run(u, P.dx); });
+                        // the DC blocker (5 Hz), before Tone, Space and the Climb feedback; with another drive, or none, what it
+                        // holds fades away without a click, and then it is exactly out of the way
+                        if (blockDc)
+                            v.dcLp += driveDcA * (x - v.dcLp), x -= v.dcLp;
+                        else if (v.dcLp != 0.f)
+                            v.dcLp -= driveDcA * v.dcLp, x -= v.dcLp;
                         if (da > 0.0005f && std::fabs(P.driveTone) > 0.001f) // Tone: a tilt around ~1.2 kHz after the drive
                         {
                             v.dtLp += driveToneA * (x - v.dtLp);
@@ -2337,6 +2348,7 @@ class Engine
     std::atomic<double> songBeatsShown{0};
     int fadeSeam{576}, fadeAttack{48}, fadeOutOnAttack{192}, slide{720};
     const float gateA = 0.01f, lineXfStep = 1.f / 960.f;
+    float driveDcA{0};   // the drives' DC blocker, 5 Hz (set in prepare)
     float driveToneA{0}; // Drive Tone's split, ~1.2 kHz (set in prepare)
     // attacks
     static constexpr uint32_t onsetRing = 512;

@@ -238,6 +238,8 @@ inline float drive(int type, float x, float a, const DriveX &dx = DriveX{})
     const float w = std::min(1.f, a * 8.f); // fades in over the first 12 % of the knob, so 0 is exactly dry
     return x + w * (y * comp - x);
 }
+// the drives that treat the two halves of the wave differently, and so leave a constant offset behind (a DC blocker follows them)
+inline bool driveMakesDc(int type, const DriveX &dx) { return type == DrPush || type == DrFuzz || type == DrRectify || (type == DrFold && dx.sym > 0.f); }
 // the same drive with its gains worked out once (they only change from block to block); the same result
 struct DriveSet
 {
