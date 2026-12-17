@@ -758,15 +758,56 @@ class Engine
             }
             return c / std::sqrt(e);
         };
+        // Four offsets at once, straight from the buffer, when all the search can read is in one piece of it (nearly always).
+        // Each offset's sums run in the same order as in score(): the same bits. Many taps seam on the same grid step, so
+        // this search is what makes a busy pattern's worst block.
+        const int64_t first = (int64_t)std::floor(newBase + lo) - 1, last = (int64_t)std::floor(newBase + hi + rNew * K) + 2;
+        const bool direct = cached && first >= bufFrom && (first & mask) + (last - first) < (int64_t)buf.size();
+        const float *xs = direct ? &buf[(size_t)(first & mask)] : nullptr;
+        auto score4 = [&](const int *dl, int stride, double *out) {
+            double c[4]{}, e[4] = {1e-9, 1e-9, 1e-9, 1e-9};
+            const double from[4] = {newBase + dl[0], newBase + dl[1], newBase + dl[2], newBase + dl[3]};
+            const int step = stride / s2;
+            for (int k = 0, m = 0; k < K; k += stride, m += step)
+            {
+                const double a = (double)seamA[(size_t)m];
+                float x0[4], x1[4], f[4];
+                for (int w = 0; w < 4; ++w)
+                {
+                    const double p = from[w] + rNew * k;
+                    const int64_t i = (int64_t)std::floor(p);
+                    f[w] = (float)(p - (double)i), x0[w] = xs[i - first], x1[w] = xs[i - first + 1];
+                }
+                for (int w = 0; w < 4; ++w)
+                {
+                    const float b = x0[w] + f[w] * (x1[w] - x0[w]);
+                    c[w] += a * b, e[w] += (double)b * b;
+                }
+            }
+            for (int w = 0; w < 4; ++w)
+                out[w] = c[w] / std::sqrt(e[w]);
+        };
         int best = 0;
         double bs = -1e30;
-        for (int dl = lo; dl <= hi; dl += 4 * q)
-            if (double s = score(dl, 8 * q); s > bs)
-                bs = s, best = dl;
+        auto search = [&](int from, int to, int by, int stride) {
+            int dl = from;
+            if (direct)
+                for (; dl + 3 * by <= to; dl += 4 * by)
+                {
+                    const int d4[4] = {dl, dl + by, dl + 2 * by, dl + 3 * by};
+                    double s4[4];
+                    score4(d4, stride, s4);
+                    for (int w = 0; w < 4; ++w)
+                        if (s4[w] > bs)
+                            bs = s4[w], best = d4[w];
+                }
+            for (; dl <= to; dl += by)
+                if (double s = score(dl, stride); s > bs)
+                    bs = s, best = dl;
+        };
+        search(lo, hi, 4 * q, 8 * q);
         const int c0 = best;
-        for (int dl = std::max(lo, c0 - 4 * q); dl <= std::min(hi, c0 + 4 * q); ++dl)
-            if (double s = score(dl, 2 * q); s > bs)
-                bs = s, best = dl;
+        search(std::max(lo, c0 - 4 * q), std::min(hi, c0 + 4 * q), 1, 2 * q);
         // to a fraction of a sample: a parabola through the best and its neighbours
         if (best - 1 >= lo && best + 1 <= hi)
         {
