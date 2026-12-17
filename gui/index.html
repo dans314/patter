@@ -2034,7 +2034,7 @@ window.tc = {
     S.locks = d.locks || []; S.lockOf = {}; S.locks.forEach((id, k) => (S.lockOf[id] = k));
     S.opts = d.opts || [0, 0, 0]; applySkin();
     S.curves = (d.curves || [[], [], []]).map((c) => (c.length >= 2 ? c : [[0, 0, 1], [1, 0, 1]]).map(([x, y, t]) => ({ x, y, t })));
-    $('ver').textContent = 'Patter v' + d.version + ' · test build'; $('presetBtn').textContent = (S.presetName || 'Init') + ' ▾';
+    $('ver').textContent = 'Patter v' + d.version; $('presetBtn').textContent = (S.presetName || 'Init') + ' ▾';
     for (const k in binds) delete binds[k];
     KNOBS.length = 0;
     buildHead(); buildParts(); buildTabs(); buildPage(); tapPadInit(); hint();

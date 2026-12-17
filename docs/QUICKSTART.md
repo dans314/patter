@@ -1,4 +1,4 @@
-# Patter quick start (v0.4.9)
+# Patter quick start (v0.5.0)
 
 Patter is a tap delay for melodies. Every echo ("tap", drawn as a raindrop) has its own pitch, so one stab
 comes back as a tune.
@@ -10,7 +10,7 @@ Get the zip from the website, https://dans314.github.io/patter/ (or `downloads/`
 - **Mac:** open Terminal and paste:
 
   ```sh
-  cd ~/Downloads/Patter-v0.4.9-mac && \
+  cd ~/Downloads/Patter-v0.5.0-mac && \
   mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3} && \
   cp -R Patter.clap ~/Library/Audio/Plug-Ins/CLAP/ && \
   cp -R Patter.vst3 ~/Library/Audio/Plug-Ins/VST3/ && \
@@ -21,7 +21,7 @@ Get the zip from the website, https://dans314.github.io/patter/ (or `downloads/`
 - **Windows:** copy `Patter.clap` into `C:\Program Files\Common Files\CLAP\` and the `Patter.vst3` folder into
   `C:\Program Files\Common Files\VST3\`.
 
-Rescan plug-ins in your DAW (Bitwig: Settings > Locations), add **Patter**, and check the footer reads **v0.4.9**.
+Rescan plug-ins in your DAW (Bitwig: Settings > Locations), add **Patter**, and check the footer reads **v0.5.0**.
 
 ## Install from the source (Mac)
 
@@ -131,6 +131,12 @@ locks. Lockable: Transpose, Depth, Drive, Bits, Grit Rate, Grit Mix, the filter'
 - **Smooth** (Signalsmith Stretch) keeps a voice's character, softens attacks; needs 150 ms of delay.
 - **Spectral** moves the partials: glassier, softer, and it can harmonize, smear and freeze; needs about 43 ms
   (Balanced). Taps closer than they need are marked "late".
+
+## New in v0.5.0 (faster, and a cleaner Drive)
+
+- Lighter on the CPU: about a third less across the presets, and around 40 % less for the pattern presets, with the same sound.
+- Drive: Rectify, Fuzz, Push and a lopsided Fold no longer leave a constant offset on the sound. Presets sound the same;
+  your own sounds with those drives change a little (Rectify reads lower on the meters).
 
 ## New in v0.4.9 (a strict test pass, for Mac and Windows)
 

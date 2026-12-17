@@ -8,7 +8,7 @@
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Oldest macOS")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "" FORCE)
-project(Patter VERSION 0.4.9 LANGUAGES C CXX)
+project(Patter VERSION 0.5.0 LANGUAGES C CXX)
 if(APPLE)
   enable_language(OBJCXX)
 endif()

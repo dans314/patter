@@ -185,6 +185,15 @@ Decisions made while building (revisit if they don't sound right):
   (Up the scale / Down), Weather as a mod target, oversampling Grit and the filter, Smooth lanes keeping a
   by-semitone note off the scale.
 
+## v0.5.0 (2026-12-17, public release review)
+- Performance, same sound to the bit (v049_same_sound and 300 more random cases): steadyTap (a plain unpitched echo's
+  block in vector loops), taps with no drive, grit or Space mixed in a plain loop, DriveSet (drive gains once a block),
+  alignSeam's score4 (four offsets at once), Spectral's twiddles stage by stage. M3 Pro, 48 kHz, 64-sample blocks: 49
+  presets 1.42 % -> 0.95 % of a core on average; not faster: Glass Choir and Frozen Puddle's worst blocks, the heaviest layout.
+- DC blocker (5 Hz, per tap, before Drive Tone, Space and Climb) after the drives that leave an offset (driveMakesDc:
+  Push, Fuzz, Rectify, Fold with Symmetry); fades out when they stop. Every factory preset unchanged.
+- The version is in CMakeLists.txt and twice in pt_clap.cpp (pluginVersion, the descriptor). "test build" labels removed.
+
 ## v0.4.9 (2026-12-01, strict test pass for Mac and Windows: vst-starter-kit's skills and validators)
 Tested with Steinberg's VST3 validator (47 + 537 extensive, all pass), the kit's plugincheck (VST3), ASan/UBSan and
 TSan over every test program, and a new strict host test (tools/tests-extra/v049_strict.cpp). Every factory preset,
