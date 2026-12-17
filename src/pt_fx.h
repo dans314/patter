@@ -238,6 +238,18 @@ inline float drive(int type, float x, float a, const DriveX &dx = DriveX{})
     const float w = std::min(1.f, a * 8.f); // fades in over the first 12 % of the knob, so 0 is exactly dry
     return x + w * (y * comp - x);
 }
+// the same drive with its gains worked out once (they only change from block to block); the same result
+struct DriveSet
+{
+    int type;
+    float a, g, comp, w;
+    DriveSet(int t, float amt) : type(t), a(amt), g(driveGain(t, amt)), comp(t == DrCrush ? 1.f : 1.f / std::sqrt(g)), w(std::min(1.f, amt * 8.f)) {}
+    inline float run(float x, const DriveX &dx) const
+    {
+        const float y = driveShape(type, x * g, a, dx);
+        return x + w * (y * comp - x);
+    }
+};
 
 // ----- oversampling (v0.4): a 47-tap half-band FIR (Kaiser), 2x per stage; Off, 2x or 4x around a function
 struct HalfBand
@@ -265,6 +277,7 @@ struct HalfBand
         static const Table t;
         return t.e;
     }
+    const float *ev{even()}; // looked up once, not every sample
     float xh[128]{};
     int xi{0};
     float sh[128]{};
@@ -273,7 +286,7 @@ struct HalfBand
     inline void up(float x, float &y0, float &y1)
     {
         xi = (xi + 1) & 63, xh[xi] = xh[xi + 64] = x;
-        const float *e = even(), *hp = &xh[xi + 64];
+        const float *e = ev, *hp = &xh[xi + 64];
         float a = 0;
         for (int m = 0; m < 24; ++m)
             a += e[m] * hp[-m];
@@ -283,7 +296,7 @@ struct HalfBand
     {
         si = (si + 1) & 63, sh[si] = sh[si + 64] = a;
         si = (si + 1) & 63, sh[si] = sh[si + 64] = b;
-        const float *e = even(), *hp = &sh[si + 64];
+        const float *e = ev, *hp = &sh[si + 64];
         float y = 0.5f * hp[-23];
         for (int m = 0; m < 24; ++m)
             y += e[m] * hp[-2 * m];

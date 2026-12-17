@@ -387,6 +387,7 @@ class Engine
             sl.prepare(sr, n);
         if (SpecLane::snapToScaleFn != snapToScale) // v0.4.9: written once, by the first prepare, before any lane runs
             SpecLane::snapToScaleFn = snapToScale;
+        driveToneA = 1.f - std::exp(-2.f * 3.14159265f * 1200.f / (float)sampleRate);
         (void)shapeTables(), (void)HalfBand::even(); // v0.4.9: the shared tables are built here, not on the audio thread
         {
             int rn = 1;
@@ -619,8 +620,77 @@ class Engine
         const int64_t i = (int64_t)std::floor(pos);
         const float f = (float)(pos - (double)i);
         const float xm1 = at(b, i - 1), x0 = at(b, i), x1 = at(b, i + 1), x2 = at(b, i + 2);
+        return hermite4(xm1, x0, x1, x2, f);
+    }
+    static inline float hermite4(float xm1, float x0, float x1, float x2, float f)
+    {
         const float c = 0.5f * (x1 - xm1), v = x0 - x1, w = c + v, a = w + v + 0.5f * (x2 - x0), bn = w + a;
         return (((a * f) - bn) * f + c) * f + x0;
+    }
+    // A plain echo in full flow: Crisp, not pitched, one grain with its fade in over, no jump, and no new window in this
+    // block. The same sums as the sample loop in block(), in loops the compiler can run several samples at a time; the
+    // same result to the bit (v049_same_sound). False: something changes in this block, the sample loop does it.
+    bool steadyTap(Voice &v, int64_t T0, int n, double d0, double dStep, double bps, double Lc, double len, float wantGain, float bankG, float bankStep, float *y) const
+    {
+        if (v.cur < 0)
+            return false;
+        const Grain &g = v.g[v.cur];
+        if (!g.on || !g.follow || g.outStart != std::numeric_limits<int64_t>::max() || T0 - g.t0 < g.fadeIn)
+            return false;
+        for (int k = 0; k < 3; ++k)
+            if (k != v.cur && v.g[k].on)
+                return false;
+        double pos[kCtl], at0[kCtl], cyc[kCtl];
+        for (int j = 0; j < n; ++j)
+        {
+            const double d = d0 + dStep * (j + 1);
+            const double srcBeat = beatPos + (double)j * bps - d * bps;
+            pos[j] = (double)(T0 + j) - d, at0[j] = std::floor(pos[j]);
+            cyc[j] = srcBeat / Lc;
+        }
+        const double win = (double)v.window;
+        bool same = true, inRow = true;
+        for (int j = 0; j < n; ++j)
+            same = same && std::floor(cyc[j]) == win, inRow = inRow && at0[j] == at0[0] + (double)j;
+        if (!same)
+            return false;
+        float s[kCtl], gate[kCtl], gain[kCtl], bank[kCtl];
+        const int64_t i0 = (int64_t)at0[0] - 1; // the first sample read; the last is i0 + n + 2
+        if (inRow && i0 >= bufFrom && (i0 & mask) + n + 3 <= (int64_t)buf.size())
+        {
+            const float *x = &buf[(size_t)(i0 & mask)];
+            for (int j = 0; j < n; ++j)
+                s[j] = 0.f + hermite4(x[j], x[j + 1], x[j + 2], x[j + 3], (float)(pos[j] - at0[j]));
+        }
+        else
+            for (int j = 0; j < n; ++j)
+                s[j] = 0.f + hermite(buf, pos[j]);
+        // the gate, and the tap switched on or off
+        const bool whole = v.pass && len >= 0.999;
+        if ((whole || !v.pass) && v.gate + ((whole ? 1.f : 0.f) - v.gate) * gateA == v.gate) // arrived: it stays
+            std::fill(gate, gate + n, v.gate);
+        else
+            for (int j = 0; j < n; ++j)
+            {
+                const bool open = v.pass && (len >= 0.999 || cyc[j] - win < len);
+                v.gate += ((open ? 1.f : 0.f) - v.gate) * gateA;
+                gate[j] = v.gate;
+            }
+        if (wantGain != 0.f && v.tapGain + (wantGain - v.tapGain) * gateA == v.tapGain)
+            std::fill(gain, gain + n, v.tapGain);
+        else
+            for (int j = 0; j < n; ++j)
+            {
+                v.tapGain += (wantGain - v.tapGain) * gateA;
+                if (wantGain == 0.f && v.tapGain < 1e-4f)
+                    v.tapGain = 0.f;
+                gain[j] = v.tapGain;
+            }
+        for (int j = 0; j < n; ++j)
+            bankG = std::clamp(bankG + bankStep, 0.f, 1.f), bank[j] = bankG;
+        for (int j = 0; j < n; ++j)
+            y[j] = s[j] * gain[j] * gate[j] * bank[j];
+        return true;
     }
     inline float sincRead(double pos, int table) const
     {
@@ -1122,7 +1192,8 @@ class Engine
                 const double Lc = Lb, len = std::clamp((double)t.length, 0.02, 1.0);
                 float bankG = bankFrom;
                 float y[kCtl];
-                for (int j = 0; j < n; ++j)
+                const bool steady = !smooth && !pitched && !bigJump && steadyTap(v, T0, n, d0, dStep, bps, Lc, len, wantGain, bankFrom, bankStep, y);
+                for (int j = steady ? n : 0; j < n; ++j)
                 {
                     const int64_t T = T0 + j;
                     const double d = bigJump ? d1 : d0 + dStep * (j + 1);
@@ -1393,16 +1464,45 @@ class Engine
                         continue;
                     v.ran = false;
                     const float da = std::clamp(v.eff[LkDrive], 0.f, 1.f);
-                    const float toneA = 1.f - std::exp(-2.f * 3.14159265f * 1200.f / (float)sampleRate);
                     v.osd.setFactor(da > 0.0005f ? P.oversample : 1);
                     const float spaceT = P.spaceOn ? std::clamp(P.spaceMix, 0.f, 1.f) : 0.f;
                     float pk = 0;
+                    const bool driven = da > 0.0005f;
+                    if (!driven && v.grit.mix <= 0.f && v.grit.noise <= 0.f && spaceT == 0.f && v.spaceW == 0.f)
+                    {
+                        // no drive, grit or Space on this tap: only its gain and pan (the sums below, without what does nothing)
+                        float pk4[4]{};
+                        const float gl0 = v.gl0, gr0 = v.gr0, gl1 = v.gl, gr1 = v.gr;
+                        const float *yb = v.yb;
+                        for (int j = 0; j < n; ++j)
+                        {
+                            const float x = yb[j];
+                            const float u = (float)(j + 1) / (float)n, gl = gl0 + (gl1 - gl0) * u, gr = gr0 + (gr1 - gr0) * u;
+                            const float l = gl * x, r = gr * x;
+                            wetL[j] += l, wetR[j] += r;
+                            climb[j] += 0.5f * (gl + gr) * 0.7071f * x;
+                        }
+                        int j = 0;
+                        for (; j + 4 <= n; j += 4)
+                            for (int q = 0; q < 4; ++q)
+                            {
+                                const float a = std::fabs(yb[j + q]);
+                                pk4[q] = pk4[q] < a ? a : pk4[q];
+                            }
+                        for (; j < n; ++j)
+                            pk4[0] = std::max(pk4[0], std::fabs(yb[j]));
+                        pk = std::max(std::max(pk4[0], pk4[1]), std::max(pk4[2], pk4[3]));
+                        if (b == cur)
+                            v.peak = std::max(pk * (0.5f * (v.gl + v.gr)), v.peak * 0.97f);
+                        continue;
+                    }
+                    const DriveSet ds(P.driveType, da);
                     for (int j = 0; j < n; ++j)
                     {
-                        float x = v.osd.run(v.yb[j], [&](float u) { return drive(P.driveType, u, da, P.dx); });
+                        float x = !driven ? v.yb[j] : v.osd.run(v.yb[j], [&](float u) { return ds.run(u, P.dx); });
                         if (da > 0.0005f && std::fabs(P.driveTone) > 0.001f) // Tone: a tilt around ~1.2 kHz after the drive
                         {
-                            v.dtLp += toneA * (x - v.dtLp);
+                            v.dtLp += driveToneA * (x - v.dtLp);
                             const float lo = v.dtLp, hi = x - lo, t = std::clamp(P.driveTone, -1.f, 1.f) * std::min(1.f, da * 8.f);
                             x = t > 0 ? lo * (1.f - 0.4f * t) + hi * (1.f + 1.2f * t) : lo + hi * (1.f + t);
                         }
@@ -2185,6 +2285,7 @@ class Engine
     std::atomic<double> songBeatsShown{0};
     int fadeSeam{576}, fadeAttack{48}, fadeOutOnAttack{192}, slide{720};
     const float gateA = 0.01f, lineXfStep = 1.f / 960.f;
+    float driveToneA{0}; // Drive Tone's split, ~1.2 kHz (set in prepare)
     // attacks
     static constexpr uint32_t onsetRing = 512;
     int64_t onsets[onsetRing]{};

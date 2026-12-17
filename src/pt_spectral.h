@@ -52,7 +52,7 @@ class SpecLane
         const int nb = kMaxN / 2 + 1;
         lastPhase.assign(nb, 0.f), sumPhase.assign(nb, 0.f), sMag.assign(nb, 0.f), sBin.assign(nb, 0.f), smearMag.assign(nb, 0.f), frozenMag.assign(nb, 0.f),
             frozenBin.assign(nb, 0.f), shown.assign(64, 0.f);
-        twr.assign(kMaxN / 2, 0.f), twi.assign(kMaxN / 2, 0.f), rev.assign(kMaxN, 0);
+        twr.assign(kMaxN, 0.f), twi.assign(kMaxN, 0.f), rev.assign(kMaxN, 0);
         setRes(1);
     }
     // the window for a resolution (scaled so it lasts about the same time at any sample rate)
@@ -81,8 +81,20 @@ class SpecLane
                 r |= ((i >> b) & 1) << (bits - 1 - b);
             rev[(size_t)i] = r;
         }
-        for (int i = 0; i < N / 2; ++i)
-            twr[(size_t)i] = std::cos(-2.0f * 3.14159265f * (float)i / (float)N), twi[(size_t)i] = std::sin(-2.0f * 3.14159265f * (float)i / (float)N);
+        // the twiddles of each stage side by side (stage `half` starts at `half`), so the butterflies run several at a time
+        for (int half = 1; half < N; half <<= 1)
+            for (int k = 0, step = N / (2 * half); k < half; ++k)
+            {
+                const int i = k * step;
+                twr[(size_t)(half + k)] = std::cos(-2.0f * 3.14159265f * (float)i / (float)N), twi[(size_t)(half + k)] = std::sin(-2.0f * 3.14159265f * (float)i / (float)N);
+            }
+        // the picture's 64 bands
+        const float binHz = (float)sampleRate / (float)N;
+        for (int b = 0; b < 64; ++b)
+        {
+            const float f0 = 40.f * std::pow(400.f, (float)b / 64.f), f1 = 40.f * std::pow(400.f, (float)(b + 1) / 64.f);
+            bandLo[b] = std::max(1, (int)(f0 / binHz)), bandHi[b] = std::min(N / 2 - 1, std::max(bandLo[b], (int)(f1 / binHz)));
+        }
         clear();
     }
     void clear()
@@ -126,6 +138,16 @@ class SpecLane
     float band(int i) const { return shown[(size_t)std::clamp(i, 0, 63)]; }
 
   private:
+    static void butterflies(float *__restrict ra, float *__restrict ia, float *__restrict rb, float *__restrict ib, const float *__restrict cr, const float *__restrict ci, float sign, int half)
+    {
+        for (int k = 0; k < half; ++k)
+        {
+            const float wr = cr[k], wi = sign * ci[k];
+            const float xr = rb[k] * wr - ib[k] * wi, xi = rb[k] * wi + ib[k] * wr;
+            rb[k] = ra[k] - xr, ib[k] = ia[k] - xi;
+            ra[k] += xr, ia[k] += xi;
+        }
+    }
     void fft(bool inverse)
     {
         for (int i = 0; i < N; ++i)
@@ -133,16 +155,9 @@ class SpecLane
                 std::swap(re[(size_t)i], re[(size_t)r]), std::swap(im[(size_t)i], im[(size_t)r]);
         for (int len = 2; len <= N; len <<= 1)
         {
-            const int half = len / 2, step = N / len;
+            const int half = len / 2;
             for (int i = 0; i < N; i += len)
-                for (int k = 0; k < half; ++k)
-                {
-                    const float wr = twr[(size_t)(k * step)], wi = inverse ? -twi[(size_t)(k * step)] : twi[(size_t)(k * step)];
-                    const size_t a = (size_t)(i + k), b = (size_t)(i + k + half);
-                    const float xr = re[b] * wr - im[b] * wi, xi = re[b] * wi + im[b] * wr;
-                    re[b] = re[a] - xr, im[b] = im[a] - xi;
-                    re[a] += xr, im[a] += xi;
-                }
+                butterflies(&re[(size_t)i], &im[(size_t)i], &re[(size_t)(i + half)], &im[(size_t)(i + half)], &twr[(size_t)half], &twi[(size_t)half], inverse ? -1.f : 1.f, half);
         }
     }
     float rnd() { rng = rng * 1664525u + 1013904223u; return (float)(rng >> 8) * (1.f / 16777216.f); }
@@ -236,10 +251,8 @@ class SpecLane
         // 64 bands for the window's picture (log spaced, 40 Hz .. 16 kHz)
         for (int b = 0; b < 64; ++b)
         {
-            const float f0 = 40.f * std::pow(400.f, (float)b / 64.f), f1 = 40.f * std::pow(400.f, (float)(b + 1) / 64.f);
-            int k0 = std::max(1, (int)(f0 / binHz)), k1 = std::min(nb - 1, std::max(k0, (int)(f1 / binHz)));
             float mx = 0;
-            for (int k = k0; k <= k1; ++k)
+            for (int k = bandLo[b]; k <= bandHi[b]; ++k)
                 mx = std::max(mx, sMag[(size_t)k]);
             const float db = 20.f * std::log10(std::max(1e-7f, mx * 2.f / (float)N));
             shown[(size_t)b] = std::clamp((db + 72.f) / 72.f, 0.f, 1.f);
@@ -253,6 +266,7 @@ class SpecLane
     int N{0}, hop{0}, resNow{-1};
     std::vector<float> inRing, outAcc, win, re, im, lastPhase, sumPhase, sMag, sBin, smearMag, frozenMag, frozenBin, shown, twr, twi;
     std::vector<int> rev;
+    int bandLo[64]{}, bandHi[64]{};
     int inPos{0}, sinceFrame{0}, outRead{0};
     bool captured{false};
     int64_t lastCycle{-1};
