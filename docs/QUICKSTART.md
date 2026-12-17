@@ -1,4 +1,4 @@
-# Patter quick start (v0.5.0)
+# Patter quick start and manual (v0.5.0)
 
 Patter is a tap delay for melodies. Every echo ("tap", drawn as a raindrop) has its own pitch, so one stab
 comes back as a tune.
@@ -34,107 +34,197 @@ To save your work to GitHub: double-click **Push to GitHub.command** (or `sh pus
 
 ## First sound
 
-1. Put Patter on a synth or a vocal and play one short note. Pattern 1 ("Minor cascade") answers with eight
-   echoes, a half beat apart.
-2. The preset menu (top right) has 17 factory presets: five plain delays (Quarter Echo, Dotted Eighth, Ping Pong,
-   Slapback, Warm Tape Echo) and twelve that each show one idea (Rain on the Pane, Dorian Steps, Glass Choir,
-   Climbing Stairs, Around Your Head, Locked Steps, Broken Radio, Maybe Rain, Morphing Weather, Vowel Drops,
-   Ringing Gutters, Frozen Puddle). ‹ › step through them; ⚄ beside them rolls a random sound.
-3. Pattern slots 1-8 hold different patterns. Click one to play it (Switch Glide sets the crossfade).
-   Start from loads any factory pattern into the slot you're editing.
+1. Put Patter on a synth or a vocal and play one short note. The starting sound, **Init**, answers with eight echoes
+   half a beat apart, each at its own pitch.
+2. Click the preset name at the top for the list: five simple delays, twelve presets that each show one idea, and 32
+   patterns in three groups (Rain patterns, Tapographic, Juba). ‹ and › step through them. Start with Dorian Steps,
+   Rain on the Pane, or Around Your Head (on headphones).
+3. Click **Sleet**, **Ice**, **Hail** or **Snow** to hear a variation of the preset; click it again to go back.
+4. Turn the **Weather** knob (top right) up slowly, then back to 0 %.
+
+![Patter's window, with the preset Dorian Steps](https://dans314.github.io/patter/images/window.jpg)
 
 ## The window
 
-Top to bottom: the header (pattern slots, Switch Glide, presets, ⚄, Save, Clear), the pattern, the four parts
-(Echoes, Pitch with the Resonator, Pan & Space, the selected Tap), the Filter row, the pages (Character, Space,
-Droplet, Modulation, Snapshots, Spectral, Time, MIDI & Velocity), and the footer (click the version for the credits).
+From top to bottom: the header, the pattern, three cards (Echoes, Pitch, and the selected Tap), the Filter row, the
+page tabs, the open page, and the footer.
 
-Every panel and page has **⚄** (randomize it; shift-click for a gentle nudge) and **↺** (reset it).
-Double-click any knob to reset just that knob.
+Patter opens at 1280 × 940, or smaller if your screen needs it. **Size − +** (bottom right) makes the window smaller or
+larger, up to the edge of the screen.
+
+These work everywhere:
+
+| To do this | Do this |
+|---|---|
+| Change a knob | Drag it up or down, or scroll on it (shift: fine) |
+| Reset a knob | Double-click it |
+| Modulate a knob, use MIDI Learn, or lock it to a tap | Right-click it |
+| Randomize one section | Click its **⚄** (shift-click: gently) |
+| Undo, redo | **⌘Z**, **⇧⌘Z** (Windows: Ctrl+Z, Ctrl+Y), 64 steps; **↶ Undo** in the header |
+| See what something does | Point at it: the footer explains it |
+
+## The header
+
+- **Chance of: Sleet, Ice, Hail, Snow.** Four versions of the preset's pattern. Pick one, and the **%** knob sets how
+  often it plays: each pass of the pattern is either that version or the preset as made. The dot shows which one is
+  playing. ⚄ makes new versions of all four. ↻ moves through them by itself, every 4, 8 or 16 bars or with the Weather
+  knob. Right-click one to edit it without choosing it, or to copy a pattern into it.
+- **Presets:** ‹ › step, the name opens the list, ⚄ rolls a random sound, **Save** keeps yours under My presets.
+- **↺ Reset ▾** resets everything, or one part: the knobs, the tap locks, the mod routes, the snapshots, Droplet,
+  Space, the Follower and Duck, or Weather.
+- **Weather:** one knob from a clear sky to a hurricane. Click the picture to open its page.
+- **❄ Freeze** stops recording into the delay's memory and loops what is there, while the taps keep playing it. Its ▾
+  sets Hold or Latch, the length (the cycle, a bar, a beat or 1/8), whether the dry sound passes, and Random freeze.
+- **Clear** empties the echoes.
 
 ## The pattern
 
-- **Level lane (top):** click an empty step to add a drop; how high you click is its velocity (its Level).
-  Drag a drop up or down for its level; alt-drag to move it in time (shift: off the grid); double-click deletes.
-  The pale shape behind the drops is the sound of the last cycle, so you can place taps on the hits.
-- **Pitch lane (bottom):** the rows of the scale are shaded (Notes ▾ sets the scale and its root). Pitches snap
-  to the scale. Ways to set a pitch:
-  - click anywhere in a tap's column: its dot jumps there;
-  - drag a dot up or down (shift: cents);
-  - scroll on a dot, or press ▴/▾ (arrow keys) for the selected tap: one scale step (shift: an octave);
-    ◂/▸ select the previous or next tap;
-  - double-click a dot: the note palette (the scale's notes, octave up or down, cents);
-  - **✎ Draw:** drag across the lane and every tap you cross takes the note under the pencil;
-    **Line:** drag a straight run, and the taps under it take its notes.
-  - **C♯ / ±st** shows notes as names or as semitones.
-- **⚄ Roll ▾:** new rhythm, new melody (in the scale), levels, pans and space, a few locks, or all of them.
-  **⋯** copies or clears the pattern.
-- **Bars** sets the cycle; **Step** the note value of one step (the taps keep their steps).
-- **TAP:** click once to start, then tap the rhythm; hold a tap longer for a harder hit. **Rec:** arm it and play;
-  the first note starts the clock, the next become taps at their times, pitches and velocities.
+- **Level lane (top):** click an empty step to add a tap; how high you click sets its level. Drag a drop up or down
+  for its level, alt-drag it to move it in time (shift: off the grid), double-click to delete it. The pale shape
+  behind the drops is the sound of the last cycle, so you can place taps on the hits.
+- **Pitch lane (bottom):** click in a tap's column and its dot jumps there, or drag the dot (shift: cents). Scroll on
+  a dot for one scale step (shift: an octave). Double-click a dot for a palette of notes.
+- **✎ Draw** and **Line** (top right of the pattern): drag across the pitch lane to give every tap you cross a note.
+- **Notes ▾** sets the scale and its root. Pitches snap to the scale, and its rows are shaded.
+- **Length** is how long one cycle lasts (¼ bar to 8 bars, 5/4, 7/8). **Step** is the note value of one step: the taps
+  keep their steps, so going from 1/8 to 1/16 plays the pattern twice as fast. **Speed** is a multiple of the tempo.
+- **⋯** rolls the rhythm, melody, levels, places or locks, copies the pattern to Sleet, Ice, Hail or Snow, and clears
+  it.
+- **Right-click a drop** to mute, duplicate or delete it, change its pitch mode, or clear its locks.
+- **Keys:** ◂ ▸ select a tap, ▴ ▾ move it by a scale step (shift: an octave), **L** turns LOCK on or off.
 
-## The parts
+Ways to play a pattern in:
 
-- **Echoes:** Mix, Feedback, Output, Low Cut, High Cut, and **Climb** (off: the pattern repeats at its pitches;
-  on: pitches stack on each repeat).
-- **Pitch:** Crisp / Smooth / Spectral (sets every tap of this pattern), the scale, then
-  - **Tuning:** Transpose (in scale steps when a scale is on), Depth, Fine (cents), Detune (taps pulled apart:
-    chorus between the echoes), Glide (a tap sliding to a new pitch), Grain (Crisp's seam length: short is tighter
-    and grainier, long is smoother), Keep formants (Smooth keeps a voice's character).
-  - **Resonator** (after Gullay's Tune): each echo rings at its own note. String (plucked), Modal (struck bar,
-    bell-like) or Comb (metallic); Tap's note or Fixed (the Root plus Tune); Taps or Loop (one ring in the
-    repeats); Tune, Decay, Bright, Spread, Drive, Mix.
-- **Pan & Space:** Pan, Spread, Orbit, Height, the 3D switch, and a small view of the umbrella.
-- **Tap:** the selected tap: ▾ ▴ (scale steps), −8va +8va, its note buttons (the scale's notes), Cents, Level,
-  Pan, Length, Chance, on/muted, Crisp/Smooth/Spectral, Condition; ⋯ for Nudge, its own filter, Height,
-  Distance, Front/Behind. **🔒 LOCK** for parameter locks (below).
+- **TAP:** the first click starts the clock and the next ones become taps. Hold a tap longer for a louder one. The ▾
+  beside it adds a count-in (1 or 2 bars), a click, and snapping to the step.
+- **● Rec:** press it and play your keyboard. The first note starts the clock; the next ones become taps with their
+  time, pitch and velocity.
 
-## The filter
+**● Follow** listens to what comes in for 4 bars, 8 bars or until you stop it, and shows the key and tempo it heard.
+Set Root & Scale and Set Free tempo use them; Keep following changes key as the music does. It can also roll a
+related key, or move to one by itself and back.
 
-Click the filter's name for the menu: every model with a picture of its response and a description of how it
-works and sounds, and its shapes as pictures to click. The small picture in the row follows Cutoff, Reso and
-Morph as you turn them. **Place:** Out (a filter on every tap, lockable), In (before the memory), Loop (the repeats).
+## The cards
+
+- **Echoes:** Mix, Feedback, Output, Low Cut, High Cut. Mix keeps the dry sound whole up to 50 %. **Climb** stacks the
+  pitches on each repeat (shimmer); off, the pattern repeats at the pitches you set.
+- **Pitch:**
+  - **On / Off:** Off plays every tap as a plain echo and keeps its notes for later.
+  - **Crisp / Smooth / Spectral** sets every tap of the pattern (see below).
+  - **Transpose** (in scale steps when a scale is on), **Depth** (how wide the melody is), **Fine** (cents),
+    **Detune** (pulls the taps apart), **Glide** (Crisp taps slide to a new pitch), **Grain** (short: tighter and
+    grainier; long: smoother).
+  - **Keep formants:** in Smooth, a voice keeps its character.
+  - **Resonator ›** opens the Resonator page, and shows whether it is on.
+- **Tap:** with no tap selected, it lists the pattern's taps: click one to edit it. With one selected:
+  - **Note:** ▾ ▴ or the note buttons. **Edit by Key** stays on the scale; **Semitone** allows any note. "You hear"
+    includes Transpose.
+  - **Fine (this tap)** and **Level.**
+  - **Play:** On or Muted, and which cycles it plays (1:2 is the first of every two; First plays only once after you
+    press play).
+  - **Length** (how long it stays open; Hold is an ordinary echo) and **Chance.**
+  - **Ratchet:** 2 to 8 repeats inside the step, evenly, speeding up or slowing down, with Fade. Its ⚄ rolls ratchets
+    across the whole pattern, or new ones every cycle.
+  - **⋯:** Nudge (micro-timing), the tap's own filter, its height and distance, in front or behind.
+  - **🔒 LOCK:** see Parameter locks.
+
+### Crisp, Smooth and Spectral
+
+| Mode | Sounds | Shortest delay |
+|---|---|---|
+| **Crisp** (default) | Like a sampler: sharp attacks, clean tone; formants move with the pitch | None |
+| **Smooth** | Keeps a voice's character, softens attacks a little | 150 ms |
+| **Spectral** | Glassy and soft; can harmonize, smear and freeze | About 43 ms (Balanced) |
+
+Taps closer than that are marked "late". The tabs show a Spectral page while any tap is Spectral.
+
+### Parameter locks
+
+A lock gives one tap its own value for a knob. Select a tap, press **🔒 LOCK** (or L), and turn any knob marked 🔒.
+Double-click a locked knob to clear its lock; right-click a drop to clear all of that tap's locks. You can lock
+Transpose, Depth, Drive, Bits, Grit Rate, Grit Mix, Droplet, and the filter's Cutoff, Reso, Morph, Send and Mix.
+
+## The Filter row
+
+Click the filter's name for the list: each model shows a picture and a line about its sound. Beside it are the picture
+of the current filter, its shape, and Cutoff, Reso, Morph, Send (how much goes in) and Mix. If no filter is picked,
+turning one of these knobs picks Vintage Ladder.
+
+- **Out** filters every tap separately (so taps can lock it), **In** filters before the memory, **Loop** filters the
+  repeats.
+- **Tap filters ▾:** some patterns give each tap its own filter as well. They can Follow the Filter's Cutoff, stay As
+  made, or be Off.
 
 ## The pages
 
-- **Character:** Memory (Clean or Tape, 16-bit, the bitcrusher in Loop / Out / In / Both, Memory rate), Tape
-  (Drive, Sat, Bias), Drive and its seven types. Beside it, **Reset** (Everything, Knobs only, This pattern,
-  All patterns, Tap locks, Mod routes, Snapshots, Droplet, Space) and **Randomize** (choose what to roll, How
-  wild, Keep in scale, Keep tap count, Roll). **Undo** steps back through the last dozen rolls and resets.
-- **Space:** the umbrella from above (drag a drop: where it is around you and how far) and from the side
-  (drag: its height). Space, Size, Orbit, Height, Head size, Shadow, Room, Air; Orbit free or synced to bars;
-  the selected tap in front or behind; quick layouts (Circle, Arc in front, On the umbrella, Surround), ⚄ Scatter.
-  Best on headphones.
-- **Droplet** (was Sway): every tap is a raindrop on a window. Each pane is one lane (Time, Pitch, Pan, Level,
-  Tone): the drops' paths are that lane's movement, and its amount is the knob under the pane. Amount, Rate,
-  Cling, Wander, Gravity, Free or Sync. **As mod sources:** Droplet Slide (how far down the glass), Fall (a burst
-  while it runs), Drift (its sideways wander), from each tap's own drop or their average; the three buttons
-  add a route.
-- **Modulation:** LFO 1 and 2, Random; 8 routes; Add a route from any source (Droplet's three included).
-- **Snapshots:** up to 8 whole sounds: every knob **and the pattern playing** (its taps, pitches and locks).
-  Click an empty slot to store, a full one to load (knobs and pattern), Update to keep changes. The sequence
-  steps through them; each snapshot plays its own pattern. Setting a step past Steps grows Steps.
-- **Spectral:** Shift, Harmonize (partials pulled onto the scale), Smear, Freeze (Hold, or a new hold each
-  cycle), Tilt, Sparkle, Gate, Width; Resolution (Fast, Balanced, Lush). A live picture of the first lane.
-- **Time, MIDI & Velocity:** Sync, Speed, Free Length, Switch Glide; taps to record, Quantize, Root, Keys
-  transpose, MIDI Record; **Velocity:** a click's height or fixed, TAP's hold length or fixed, and how the notes
-  you play in move Level, Cutoff, Drive, Distance and Feedback (Soft, Linear or Hard curve).
+- **Character:** four ways to colour the echoes.
+  - **Clarity:** Clean, 16-bit or 12-bit, and the memory's sample Rate.
+  - **Grit:** a bitcrusher (Bits, Rate, Mix, Tilt, Noise), in the Loop, Out (every tap), In, or Both.
+  - **Tape:** CHOW Tape on every repeat (Drive, Sat, Bias).
+  - **Drive:** Warm, Push, Bite, Fuzz, Fold, Rectify or Crush, with Tone and a knob of its own for some of them.
+- **Piano roll:** the pattern as notes. Click to add one, drag it to move it, drag its right edge for its length,
+  double-click to delete it. The bottom strip is the velocity.
+- **Resonator:** each echo rings at its own note, as a String, Modal (a struck bar) or Comb. Place it on the Taps or in
+  the Loop. Decay, Bright and Spread shape the ring, Tune moves it off the note, Mix at 100 % is all ring.
+- **Space:** turn it on and each tap has its own place around your head; best on headphones. Drag a drop in the top
+  view for direction and distance (the rings are 1, 4 and 20 m), and in the side view for height. The middle card has
+  the selected tap's Width and its **Move** (Static, Orbit, Swing, Rise or Approach). The right card has the room, the
+  listener, how level falls with distance, Doppler, and a table of every tap.
+- **Weather:** what the Weather knob moves and how far. Drag a bar for its depth, click a name to leave it out, and
+  choose its direction: ← the other way, ↔ both ways, → the usual way. **Drift** lets the weather wander by itself.
+  **Your own: + Add** sends it to any other setting.
+- **Droplet:** slow movements, a set for each tap, at speeds that never line up. Each of the **seven droplets** has a
+  destination, an amount, and a direction (← only down, ↔ both, → only up). Rate or Sync, Smooth or Stepped, Follow
+  (louder input, more movement), Spread and Share (how much the taps move together).
+- **LFOs:** three. Pick a shape, or press **Edit as drawn** and make your own curve: click to add a point,
+  double-click to remove it, drag a line's square to bend it. **Steps** is a 16-step sequencer with arpeggios. Each LFO
+  has its own Target and Amount.
+- **Modulation:** 16 routes from the LFOs, Random, the Follower, the mod wheel, Velocity or Weather. It is often
+  quicker to right-click a knob, choose **+ Modulate with**, and drag the knob for the depth.
+- **Follower:** follows how loud the input is, or a sidechain (send a track to Patter's sidechain input), and moves
+  other settings. **Duck** lives here: the echoes step back while the follower is up.
+- **Snapshots:** up to eight whole sounds, each with every knob and its own pattern. Click an empty slot to store, a
+  full one to load, and **Update** to keep your changes. The **sequence** steps through them, with a chance per step.
+- **Spectral** (only while a tap is Spectral): Shift, Harmonize (pulls each partial onto the scale), Smear, Freeze,
+  Tilt, Sparkle, Gate and Width.
+- **Time & MIDI:** Sync to the song or Free Length; how many taps to record; Quantize; Root; **Keys transpose** (the
+  last key you play transposes every tap); and how hard you play moves Level, Cutoff, Drive, Distance and Feedback.
 
-## Parameter locks (Elektron style)
+## Options
 
-Select a tap, press **🔒 LOCK** (or L), then turn any knob marked 🔒: it sets that tap's own value. Double-click a
-locked knob (in LOCK) to clear it; right-click any 🔒 knob to lock or clear it; right-click a drop to clear all its
-locks. Lockable: Transpose, Depth, Drive, Bits, Grit Rate, Grit Mix, the filter's five, Droplet.
+**⚙ Options** (bottom left): Switch Glide (the fade when the pattern changes), Oversampling for Drive and Tape (Off, 2x
+or 4x), sharps or flats, notes as names or semitones, and the skin: Rain, Moss, Thunder, Dusk, Sea Glass or Petrichor,
+each Light, Dark, or following your system. Click the version number beside it for the credits.
 
-## Crisp, Smooth and Spectral
+## If something seems wrong
 
-- **Crisp** (default) plays a tap like a sampler: sharp attacks, clean tone, formants move with the pitch.
-- **Smooth** (Signalsmith Stretch) keeps a voice's character, softens attacks; needs 150 ms of delay.
-- **Spectral** moves the partials: glassier, softer, and it can harmonize, smear and freeze; needs about 43 ms
-  (Balanced). Taps closer than they need are marked "late".
+- **The window is too big or too small:** use Size − + at the bottom right.
+- **A tap sounds late:** it is Smooth or Spectral and too close. Make it Crisp, or move it later.
+- **The notes don't change pitch:** check that the Pitch card is On and Depth is above 0 %.
+- **A knob seems to do nothing:** that tap may have its own lock (a coloured mark on the knob's ring), or the part may
+  be off, as Tape, Duck, Space and the Resonator can be.
+- **⌘Z undoes something in the DAW:** click in Patter's window first.
 
-## New in v0.5.0 (faster, and a cleaner Drive)
+## Limits
 
+- On Linux there is no window; use your DAW's own controls. On Windows the window needs Microsoft's WebView2, which
+  most PCs already have.
+- The taps hear the input in mono, and each one is then panned or placed. The dry sound stays stereo.
+- With Space off, the taps keep the pan their preset gave them. Overall Pan and Spread are in your DAW's list of
+  Patter's parameters.
+- A delay can be up to 20 seconds long.
+- Up to 4 Smooth and 3 Spectral pitches sound at once; more taps share the nearest.
+- Glide works on Crisp taps.
+
+# What changed in each version
+
+Older entries describe Patter as it was then; some controls have moved or been renamed since.
+
+## New in v0.5.0 (faster, and a window that fits)
+
+- **The window fits.** It never opens larger than the screen (on a laptop, the bottom rows used to be cut off), and
+  Clear no longer sticks out of the header. Larger knobs on Character, Resonator and Time & MIDI; the Tap card lists
+  the taps when none is selected; the Space page shows more of the taps at once.
 - Lighter on the CPU: about a third less across the presets, and around 40 % less for the pattern presets, with the same sound.
 - Drive: Rectify, Fuzz, Push and a lopsided Fold no longer leave a constant offset on the sound. Presets sound the same;
   your own sounds with those drives change a little (Rectify reads lower on the meters).
@@ -300,32 +390,3 @@ The sound of every preset is unchanged. What changed is how Patter behaves insid
   following the system).
 - Fixes: filter knobs on a preset with no filter pick Vintage Ladder; cutoff locks move with the knob; a knob you
   move while the snapshot sequencer plays stays yours; Spectral and Smooth voices fade in (no click).
-
-
-
-## What to listen for (v0.3.0's changes first)
-
-A. **Pitch editing:** pick D Dorian under Notes. Draw a melody with ✎ Draw; scroll on a dot; use the arrow keys.
-   Every note should land on the scale, and Transpose should move in scale steps (Dorian included).
-B. **Filter menu:** open it, hover the models, click shapes; turn Cutoff and Reso and watch both pictures move.
-C. **Resonator:** "Ringing Gutters": each echo should ring at its own note. Try Modal and Comb, Decay up.
-D. **Spectral:** "Frozen Puddle"; then Harmonize 100 % on a chord: the echoes land on the scale. Freeze up.
-E. **Space (headphones):** "Around Your Head". Drag drops behind you on the umbrella view; Room up; Head size.
-F. **Droplet:** "Rain on the Pane"; then "Vowel Drops" (each tap's own drop moves its own Z-Plane morph).
-G. **Snapshots:** store S1, change the taps, store S2, sequence them: the melody should change, not just the knobs
-   ("Morphing Weather" is set up this way).
-H. **Velocity:** Rec a melody playing soft and hard: the drops' heights follow. Velocity to Level and Cutoff up,
-   Keys transpose on: soft notes, quieter and darker echoes. Hold TAP longer for louder taps.
-I. **Randomize and Reset:** roll everything a few times, then Undo; reset single panels.
-J. **CPU:** "Frozen Puddle" plus a Resonator on 32 taps, on your oldest Mac.
-
-The v0.2.0 and v0.1.0 checks still apply: Crisp clarity on drums and plucks, no flutter on held notes, unpitched
-taps sound like a plain delay, feedback stays controlled, switching patterns doesn't click, gates and conditions,
-MIDI Record.
-
-## Known limits in v0.4.7
-
-- The window needs macOS (WebKit) or Windows (WebView2). On Linux there's no window; the host's own controls work.
-- The input is summed to mono for the taps (each tap is then panned); the dry sound stays stereo.
-- Delays are kept under 20 seconds. Up to 4 Smooth and 3 Spectral pitches at once; more share the nearest.
-- Glide works on Crisp taps (Smooth and Spectral taps change pitch as the sound passes through).
