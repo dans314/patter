@@ -2749,7 +2749,10 @@ struct Plugin::GuiBridge : tcgui::Bridge
         }
         if (m.rfind("zoom ", 0) == 0)
         {
-            const double z = std::clamp(std::atof(m.c_str() + 5), 0.5, 2.0);
+            double z = std::clamp(std::atof(m.c_str() + 5), 0.5, 2.0);
+            int rw = 0, rh = 0;
+            if (tcgui::screenRoom(rw, rh)) // never larger than the screen
+                z = std::min(z, std::max(0.5, std::min(rw / (1280 * pl->guiScale), rh / (940 * pl->guiScale))));
             const uint32_t w = (uint32_t)std::lround(1280 * z * pl->guiScale), h = (uint32_t)std::lround(940 * z * pl->guiScale);
             auto *hg = pl->host && pl->host->get_extension ? (const clap_host_gui_t *)pl->host->get_extension(pl->host, CLAP_EXT_GUI) : nullptr;
             if (hg && hg->request_resize && hg->request_resize(pl->host, w, h))
@@ -2897,6 +2900,17 @@ bool guiPreferredApi(const clap_plugin_t *, const char **api, bool *floating)
     return false;
 #endif
 }
+// The window never opens taller or wider than the screen (the bottom rows were off a laptop's screen at 1280 x 940)
+static void fitToScreen(Plugin *pl)
+{
+    int w = 0, h = 0;
+    if (!tcgui::screenRoom(w, h))
+        return;
+    const double z = std::min((double)pl->guiW / baseW, (double)pl->guiH / baseH);
+    const double room = std::max(0.5, std::min(w / (baseW * pl->guiScale), h / (baseH * pl->guiScale)));
+    if (z > room)
+        pl->guiW = (uint32_t)std::floor(baseW * room), pl->guiH = (uint32_t)std::floor(baseH * room);
+}
 bool guiCreate(const clap_plugin_t *p, const char *api, bool floating)
 {
     if (!guiIsApiSupported(p, api, floating))
@@ -2906,7 +2920,8 @@ bool guiCreate(const clap_plugin_t *p, const char *api, bool floating)
         return true;
     auto *b = pl->ensureBridge();
     b->needInit = true;
-    pl->gui = tcgui::create(b, (int)pl->guiW, (int)pl->guiH);
+    fitToScreen(pl);
+    pl->gui = tcgui::create(b, (int)std::lround(pl->guiW * pl->guiScale), (int)std::lround(pl->guiH * pl->guiScale));
     return pl->gui != nullptr;
 }
 void guiDestroy(const clap_plugin_t *p)
@@ -2919,7 +2934,13 @@ void guiDestroy(const clap_plugin_t *p)
 #if defined(_WIN32)
 bool guiSetScale(const clap_plugin_t *p, double scale)
 {
-    self(p)->guiScale = std::clamp(scale, 0.5, 4.0);
+    auto *pl = self(p);
+    pl->guiScale = std::clamp(scale, 0.5, 4.0);
+    if (pl->gui) // hosts set the scale after create: the window takes the size guiGetSize now gives
+    {
+        fitToScreen(pl);
+        tcgui::setSize(pl->gui, (int)std::lround(pl->guiW * pl->guiScale), (int)std::lround(pl->guiH * pl->guiScale));
+    }
     return true;
 }
 #else

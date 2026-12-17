@@ -210,6 +210,16 @@ void reveal(const std::string &path)
             [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:path.c_str()] isDirectory:YES]];
     }
 }
+bool screenRoom(int &w, int &h)
+{
+    NSScreen *s = [NSScreen mainScreen]; // the one with the window in use: the host's
+    if (!s)
+        return false;
+    const NSRect r = s.visibleFrame; // without the menu bar and the Dock
+    w = (int)r.size.width - 16, h = (int)r.size.height - 80; // the host's title bar, and a header some hosts add
+    return w > 0 && h > 0;
+}
+
 void openWeb(const std::string &url)
 {
     @autoreleasepool

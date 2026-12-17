@@ -192,6 +192,12 @@ Decisions made while building (revisit if they don't sound right):
   presets 1.42 % -> 0.95 % of a core on average; not faster: Glass Choir and Frozen Puddle's worst blocks, the heaviest layout.
 - DC blocker (5 Hz, per tap, before Drive Tone, Space and Climb) after the drives that leave an offset (driveMakesDc:
   Push, Fuzz, Rectify, Fold with Symmetry); fades out when they stop. Every factory preset unchanged.
+- Window layout: the header always fits (the preset name takes what is left; Clear used to stick out of it); the window
+  never opens, or grows with Size, past the screen (tcgui::screenRoom, fitToScreen: a laptop's 949 points cut off the
+  bottom rows of 940 plus the host's title bar); centred in a host window of another shape. Cards use their space: larger
+  knobs on Character, Resonator and Time, the Tap card lists the pattern's taps while none is picked, Space's table beside
+  the knobs, the filter's picture takes the spare width. v047_window_layout.js now checks the header, filter, tabs and
+  footer rows too, and every page with all settings at their top and bottom (its one line about Weather's x is a scrolled list).
 - The version is in CMakeLists.txt and twice in pt_clap.cpp (pluginVersion, the descriptor). "test build" labels removed.
 
 ## v0.4.9 (2026-12-01, strict test pass for Mac and Windows: vst-starter-kit's skills and validators)

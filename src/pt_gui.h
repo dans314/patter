@@ -34,6 +34,7 @@ void destroy(void *gui);
 std::string chooseFolder(void *gui, const std::string &start); // the system's folder picker; "" if cancelled
 void reveal(const std::string &path);                          // opens a folder in Finder / Explorer
 void openWeb(const std::string &url);                          // opens an https link in the default browser
+bool screenRoom(int &w, int &h); // the room on the screen for a plugin window, less the host's title bar (points; pixels on Windows)
 inline bool available() { return true; }
 #else
 inline void *create(Bridge *, int, int) { return nullptr; }
@@ -44,6 +45,7 @@ inline void destroy(void *) {}
 inline std::string chooseFolder(void *, const std::string &) { return std::string(); }
 inline void reveal(const std::string &) {}
 inline void openWeb(const std::string &) {}
+inline bool screenRoom(int &, int &) { return false; }
 inline bool available() { return false; }
 #endif
 } // namespace tcgui

@@ -42,6 +42,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .knob svg{display:block}
 .knob .kl{font-size:10.5px;color:var(--dim);font-style:italic;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .knob .kv{font-size:10px;color:var(--onpill);background:var(--pill);border-radius:5px;padding:1px 5px;white-space:nowrap;min-height:15px;font-weight:700}
+.knob.big{gap:3px}.knob.big .kl{font-size:12px}.knob.big .kv{font-size:11.5px;padding:2px 7px}
 .knob.locked .kv{background:var(--lock)}
 .knob.learn .kl{color:var(--warn);font-weight:700}
 .knob .mapped{position:absolute;top:0;right:6px;width:6px;height:6px;border-radius:50%;background:var(--warn);display:none}
@@ -57,14 +58,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .toggle.on{color:var(--ink);border-color:var(--pill)}
 .toggle.on::before{background:var(--smooth)}
 .toggle.sm{height:19px;font-size:10.5px;padding:0 7px}
-#head{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;flex:none}
-.logo{font-size:25px;font-weight:800;font-style:italic;letter-spacing:.01em;display:flex;align-items:center;gap:7px}
+#head{height:50px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px 0 12px;gap:7px;flex:none}
+#head .btn{padding:0 9px}#head .slot{padding:0 7px}#head>*{flex:none}
+#presets{display:flex;align-items:center;gap:4px;flex:1 1 0!important;min-width:0}#presetBtn{flex:1 1 0;min-width:0;max-width:260px;text-align:left;overflow:hidden;text-overflow:ellipsis} /* takes what is left, so nothing in the header can be pushed out */
+.logo{font-size:24px;font-weight:800;font-style:italic;letter-spacing:.01em;display:flex;align-items:center;gap:7px}
 .slot{min-width:32px;padding:0 8px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--dim);font:inherit;font-weight:800;cursor:pointer;position:relative}
 .slot.on{background:var(--pill);color:var(--onpill);border-color:var(--pill)}
 .slot.playing::after{content:"";position:absolute;left:50%;bottom:-5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--smooth)}
 #patCard{padding:8px 12px;display:flex;flex-direction:column;gap:6px;flex:none}
 #ed{width:100%;height:178px;display:block;border-radius:9px;background:var(--lane);border:1px solid var(--line);cursor:crosshair}
-.parts{display:grid;grid-template-columns:196px minmax(0,1fr) 548px;gap:8px;flex:none;min-height:212px} /* v0.4.3: the same height with or without a tap selected, so nothing below jumps */
+.parts{display:grid;grid-template-columns:214px minmax(0,1fr) 572px;gap:8px;flex:none;min-height:212px} /* v0.4.3: the same height with or without a tap selected, so nothing below jumps */
 .part{display:flex;flex-direction:column;overflow:hidden}
 .part .bar{height:28px;display:flex;align-items:center;gap:6px;padding:0 6px 0 10px;color:var(--fg,#fff);flex:none}
 .part .bar .ttl{color:var(--fg,#fff)}
@@ -77,7 +80,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #tabs .tab{height:27px;padding:0 8px;white-space:nowrap;border:0;border-radius:7px;background:transparent;font:inherit;font-weight:600;color:var(--dim);cursor:pointer}
 #tabs .tab.on{color:var(--ink);font-style:italic;font-weight:800;background:var(--raised)}
 #page{flex:1;min-height:0;display:flex;gap:8px}
-#page>.card{padding:9px 12px;display:flex;flex-direction:column;gap:7px;min-width:0}
+#page>.card>.row:first-child{min-height:26px;flex:none}
+#page>.card{padding:8px 12px 10px;display:flex;flex-direction:column;gap:7px;min-width:0}
 #foot{height:18px;flex:none}
 #menu{position:absolute;z-index:50;background:var(--raised);border:1px solid var(--faint);border-radius:9px;padding:4px;box-shadow:0 12px 30px rgba(0,30,50,.25);display:none;min-width:150px;max-height:520px;overflow:auto}
 #menu div{padding:5px 10px;border-radius:6px;cursor:pointer;white-space:nowrap}
@@ -93,12 +97,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .bip i{position:absolute;top:2px;bottom:2px;background:var(--echo);border-radius:4px;opacity:.75}
 .bip b{position:absolute;top:0;bottom:0;width:2px;background:var(--smooth)}
 .bip span{position:absolute;right:6px;top:2px;font-size:10.5px;color:var(--ink);font-weight:700}
-.sslot{height:40px;border-radius:8px;border:1px dashed var(--line);background:transparent;color:var(--faint);font:inherit;font-weight:800;cursor:pointer;display:flex;align-items:center;gap:6px;padding:0 6px}
-.sslot canvas{width:60px;height:24px;flex:none}
+.sslot{min-width:0;min-height:40px;border-radius:8px;border:1px dashed var(--line);background:transparent;color:var(--faint);font:inherit;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:3px;padding:5px 7px}
+.sslot canvas{width:100%;height:0;flex:1 1 0;min-height:0}
 .sslot.full{border-style:solid;background:var(--raised);color:var(--ink)}
 .sslot.loaded{border-color:var(--echo);border-width:2px}
 .sslot.playing{background:var(--sel);border-color:var(--smooth);border-width:2px}
-.sstep{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:800;cursor:pointer;position:relative;overflow:hidden;padding:0}
+.sstep{height:100%;min-width:0;min-height:30px;max-height:64px;border-radius:6px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:800;cursor:pointer;position:relative;overflow:hidden;padding:0}
 .sstep.blank{color:var(--faint)}
 .sstep.off{opacity:.3}
 .sstep.now{outline:2px solid var(--smooth);outline-offset:1px}
@@ -121,12 +125,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .shape{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;font-size:10px;width:92px;text-align:center}
 .shape canvas{border-radius:6px;border:1px solid var(--line);background:#fff}
 .shape.on canvas{border:2px solid var(--pill)}
-#about{position:absolute;inset:90px 200px;z-index:70;background:var(--card);border:1px solid var(--faint);border-radius:14px;box-shadow:0 20px 50px rgba(0,30,50,.35);padding:18px 22px;display:none;flex-direction:column;gap:10px}
+#about{position:absol)PTHTML"
+R"PTHTML(ute;inset:90px 200px;z-index:70;background:var(--card);border:1px solid var(--faint);border-radius:14px;box-shadow:0 20px 50px rgba(0,30,50,.35);padding:18px 22px;display:none;flex-direction:column;gap:10px}
 #about pre{flex:1;margin:0;overflow:auto;white-space:pre-wrap;font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:var(--raised);border-radius:9px;padding:12px}
 canvas.view{border-radius:10px;border:1px solid var(--line);background:var(--raised);display:block}
 input[type=range]{accent-color:var(--rain)}
-#opts{position:absolute;left:14px;bottom:30px;z-index:58;width:350px;)PTHTML"
-R"PTHTML(background:var(--raised);border:1px solid var(--faint);border-radius:12px;box-shadow:0 14px 34px rgba(0,30,50,.28);padding:12px 14px;display:none;flex-direction:column;gap:9px}
+#opts{position:absolute;left:14px;bottom:30px;z-index:58;width:350px;background:var(--raised);border:1px solid var(--faint);border-radius:12px;box-shadow:0 14px 34px rgba(0,30,50,.28);padding:12px 14px;display:none;flex-direction:column;gap:9px}
 #opts .sw{flex:1;height:26px;border-radius:7px;cursor:pointer;padding:0;border:1px solid var(--line)}
 #opts .sw.on{border:2px solid var(--lock)}
 .frz.on{background:var(--rain);border-color:var(--rain);color:#fff}
@@ -141,10 +145,8 @@ R"PTHTML(background:var(--raised);border:1px solid var(--faint);border-radius:12
 <div id="app">
   <div id="head" class="row">
     <div class="logo"><svg width="17" height="23" viewBox="0 0 18 24" aria-hidden="true"><path d="M9 1 C9 1 1 11 1 16 a8 8 0 0 0 16 0 C17 11 9 1 9 1z" fill="#3f86c2"/><path d="M5 16 a4 4 0 0 0 4 4" stroke="#fff" stroke-width="1.6" fill="none" opacity=".8"/></svg>Patter</div>
-    <div class="sp"></div>
     <div class="row" id="slots" style="gap:4px" title="Chance of: Sleet, Ice, Hail or Snow, at the chance set"></div>
-    <div class="sp"></div>
-    <div class="row" style="gap:4px"><button class="btn" id="prevP" aria-label="Previous preset">‹</button><button class="btn" id="presetBtn" style="width:136px;text-align:left;overflow:hidden;text-overflow:ellipsis">Init ▾</button><button class="btn" id="nextP" aria-label="Next preset">›</button>
+    <div id="presets"><button class="btn" id="prevP" aria-label="Previous preset">‹</button><button class="btn" id="presetBtn">Init ▾</button><button class="btn" id="nextP" aria-label="Next preset">›</button>
       <button class="ib" id="diceP" title="A random sound" aria-label="A random sound">⚄</button><button class="btn" id="saveP">Save</button></div>
     <button class="btn" id="undoBtn" title="Undo the last roll or reset">↶ Undo</button><button class="btn" id="resetBtn" title="Reset: everything, or just a part">↺ Reset ▾</button>
     <div class="row" id="weatherBox" style="gap:4px;padding-left:8px;border-left:1px solid var(--line)"></div>
@@ -159,7 +161,7 @@ R"PTHTML(background:var(--raised);border:1px solid var(--faint);border-radius:12
       <span class="lbl">STEP</span><button class="btn" id="gridBtn" style="width:66px;text-align:left"></button>
       <span class="lbl">SPEED</span><span id="speedBox"></span><span class="hint" id="stepCount" style="white-space:nowrap"></span>
       <div class="sp"></div>
-      <span class="hint">Notes</span><button class="btn" id="keyBtn" style="width:104px;text-align:left;overflow:hidden">C · Off ▾</button><button class="btn" id="followBtn" data-pop="1" title="Follow the input: listen for its key and tempo; related keys">● Follow</button>
+      <span class="hint">Notes</span><button class="btn" id="keyBtn" style="width:164px;text-align:left;overflow:hidden">C · Off ▾</button><button class="btn" id="followBtn" data-pop="1" title="Follow the input: listen for its key and tempo; related keys">● Follow</button>
       <div class="seg" id="drawSeg" title="Draw a melody across the pitch lane"><button data-m="">Edit</button><button data-m="pencil">✎ Draw</button><button data-m="line">Line</button></div>
       <button class="btn" id="tapPad" style="width:84px;font-weight:900;letter-spacing:.08em;overflow:hidden">TAP</button>
       <button class="btn rec" id="recBtn" style="width:76px;overflow:hidden">● Rec</button>
@@ -251,12 +253,12 @@ const SKINS = [
 const CV = {};
 const mixHex = (a, b, t) => { const p = (x) => [1, 3, 5].map((i) => parseInt(x.substr(i, 2), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const hexLum = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
-// a header bar: its colour, its text colour (by how light it is) and its line colour
+// a header bar: its colour, its )PTHTML"
+R"PTHTML(text colour (by how light it is) and its line colour
 function barStyle(col) { const m = /--([a-z]+)/.exec(col); const k = m ? m[1] : 'echo'; return 'background:' + col + ';--bgc:' + col + ';--fg:var(--on' + k + ',#fff);--fgline:var(--on' + k + 'line,rgba(255,255,255,.55))'; }
 function applySkin() {
   const o = S.opts || [0, 0, 0], dark = o[2] === 1 || (o[2] === 2 && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  const [bg, car)PTHTML"
-R"PTHTML(d, line, ink, dim, echo, pitch, tap, rain, lock, pill] = SKINS[o[1] || 0][dark ? 2 : 1];
+  const [bg, card, line, ink, dim, echo, pitch, tap, rain, lock, pill] = SKINS[o[1] || 0][dark ? 2 : 1];
   const v = { bg, card, line, ink, dim, echo, pitch, tap, rain, lock, pill, page: mixHex(bg, card, 0.5), raised: dark ? mixHex(card, '#ffffff', 0.05) : '#ffffff', faint: mixHex(line, dim, 0.4),
     onpill: dark ? ink : '#ffffff', space: dark ? '#8f9be0' : '#6f7bbd', smooth: dark ? '#4cc0ae' : '#2f9e8f', spec: dark ? '#a98fe0' : '#8a6fbd', warn: dark ? '#e08a45' : '#b8641f',
     lane: dark ? mixHex(card, bg, 0.45) : mixHex(card, '#ffffff', 0.55), sel: mixHex(card, echo, dark ? 0.25 : 0.14) };
@@ -377,13 +379,13 @@ const GROUPS = {
   droplet: ['Droplet', 'Droplet Rate', 'Droplet Slew', 'Droplet Follow', 'Droplet Depth', 'Droplet Speed Spread', 'Droplet Share', 'Droplet Motion', 'Droplet Sync', 'Droplet Sync Rate', ...[1, 2, 3, 4, 5, 6, 7].flatMap((k) => ['Droplet ' + k + ' Target', 'Droplet ' + k + ' Amount'])],
   mod: ['Random Rate', ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].flatMap((k) => ['Mod ' + k + ' Source', 'Mod ' + k + ' Target', 'Mod ' + k + ' Amount'])],
   lfos: [1, 2, 3].flatMap((n) => [...LFO(n), 'LFO ' + n + ' Phase', 'LFO ' + n + ' Smooth', 'LFO ' + n + ' Output']),
-  snap: ['Snap Seq On', 'Snap Seq Rate', 'Snap Seq Length', 'Snap Seq Order', 'Snap Seq Glide', 'Snap Seq Blank Steps', 'Snap Seq Variation'],
+  snap: ['Snap Seq On', 'Snap Seq Rate', 'Snap Seq Length', 'Snap Seq Order', 'Snap Seq Glide', 'Snap Seq Blank)PTHTML"
+R"PTHTML( Steps', 'Snap Seq Variation'],
   spectral: ['Spectral Shift', 'Harmonize', 'Smear', 'Freeze', 'Spectral Tilt', 'Sparkle', 'Spectral Gate', 'Spectral Width', 'Spectral Resolution', 'Freeze Mode'],
   time: ['Sync', 'Free Length', 'Speed', 'Switch Glide'],
   velocity: ['Velocity to Level', 'Velocity to Cutoff', 'Velocity to Drive', 'Velocity to Distance', 'Velocity to Feedback', 'Velocity Curve', 'Click Velocity', 'TAP Velocity'],
 };
-// where a dice roll stays (so)PTHTML"
-R"PTHTML( a roll never goes silent or runs away)
+// where a dice roll stays (so a roll never goes silent or runs away)
 const SAFE = { Mix: [0.15, 0.7], Feedback: [0, 0.85], 'Low Cut': [20, 400], 'High Cut': [3000, 20000], 'Memory Rate': [6000, 48000], 'Grit Rate': [3000, 48000], Bits: [5, 16], 'Spectral Gate': [-90, -40], 'Free Length': [300, 4000],
   'Resonator Mix': [0, 0.7], 'Grit Mix': [0, 0.8], 'Glide': [0, 600], 'Pitch Depth': [0.5, 1.5], Transpose: [-7, 7], 'Space Mix': [0.5, 1], 'Filter Mix': [0.5, 1], 'Filter Send': [0.6, 1] };
 const NOROLL = new Set(['Weather', 'Weather Drift', 'Freeze Memory', 'Random Freeze', 'Oversampling', 'Follower Listens To', 'Duck', 'Grit Noise', 'Sync', 'Snap Seq On', 'Click Velocity', 'TAP Velocity', 'Speed', 'Switch Glide', 'Mod 1 Source', 'Spectral Resolution']);
@@ -484,7 +486,7 @@ const KNOBS = [];
 function knob(p, label, color, help, size, width) {
   if (!p) return h('span', { class: 'hint', text: '?' + label });
   size = size || 34; color = color || 'var(--echo)';
-  const el = h('div', { class: 'knob', style: width ? 'width:' + width + 'px' : '' }), r = size / 2 - 3, cx = size / 2, cy = size / 2, NS = 'http://www.w3.org/2000/svg';
+  const el = h('div', { class: 'knob' + (size >= 52 ? ' big' : ''), style: width ? 'width:' + width + 'px' : '' }), r = size / 2 - 3, cx = size / 2, cy = size / 2, NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', size); svg.setAttribute('height', size);
   const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
   const mk = (stroke, w) => { const e = document.createElementNS(NS, 'path'); e.setAttribute('stroke', stroke); e.setAttribute('stroke-width', w); e.setAttribute('fill', 'none'); e.setAttribute('stroke-linecap', 'round'); return e; };
@@ -496,13 +498,13 @@ function knob(p, label, color, help, size, width) {
   const lv = h('div', { class: 'kv' }), ll = h('div', { class: 'kl', text: label || p.name });
   el.append(h('span', { class: 'mapped' }), h('span', { class: 'lk', text: '🔒' }), svg, ll, lv);
   const bip = p.min < 0 && p.max > 0;
-  const draw = () => {
+  const draw = () => )PTHTML"
+R"PTHTML({
     const lvv = tapLock(p), show = locking(p) && lvv != null ? lvv : p.v;
     const x = toPos(p, show), a = a0 + x * (a1 - a0), z = bip ? a0 + toPos(p, 0) * (a1 - a0) : a0;
     fg.setAttribute('d', Math.abs(a - z) < 0.01 ? '' : arcPath(cx, cy, r, Math.min(a, z), Math.max(a, z)));
     fg.setAttribute('stroke', locking(p) ? CV.lock : color);
-    const nx = cx + (r - 6) * Math.cos(a), ny = cy + (r - 6) * Math.sin(a); needle.setAttribute('d', 'M' + (cx + 2 * Math.cos(a)) + ' ' + (cy + 2 * Mat)PTHTML"
-R"PTHTML(h.sin(a)) + ' L' + nx + ' ' + ny);
+    const nx = cx + (r - 6) * Math.cos(a), ny = cy + (r - 6) * Math.sin(a); needle.setAttribute('d', 'M' + (cx + 2 * Math.cos(a)) + ' ' + (cy + 2 * Math.sin(a)) + ' L' + nx + ' ' + ny);
     if (lvv != null && !locking(p)) { const la = a0 + toPos(p, lvv) * (a1 - a0); lk.setAttribute('d', arcPath(cx, cy, r + 2.4, la - 0.07, la + 0.07)); } else lk.setAttribute('d', '');
     lv.textContent = locking(p) && lvv != null ? fmt(p, lvv) : p.t || fmt(p, p.v);
     lv.style.opacity = locking(p) && lvv == null ? '0.6' : '';
@@ -626,17 +628,17 @@ function modeSeg() {
 const MODESEGS = [];
 const FC_NAMES = ['As made', 'Sleet', 'Ice', 'Hail', 'Snow'];
 const FC_HELP = ['The preset as made.', 'Sleet (frozen rain): pellet pairs, stiff on the grid; each tap its own filter in a zig-zag; short freezes catch at the end of bars.', 'Ice (slippery): the taps skid and slip a step; LFO 1 goes wonky and wobbles the tuning; notes slide.', 'Hail: bouncing ratchets, short hard hits, off-beat fills, hard left and right; each tap’s drive up, the loudest crushed.', 'Snow: thinner, the lowest an octave down, soft and long, far and above; darker, more room.'];
-function pitchOnBtn() { // v0.4.3: Pitch off plays every tap unshifted (its notes stay, for when you turn it back on)
+function pitc)PTHTML"
+R"PTHTML(hOnBtn() { // v0.4.3: Pitch off plays every tap unshifted (its notes stay, for when you turn it back on)
   const p = P('Pitch On'), b = h('button', { class: 'btn sm', style: 'height:22px' });
   const paint = () => { const on = p.v >= 0.5; b.textContent = on ? '● On' : '○ Off'; b.classList.toggle('on', on); const body = $('pitchBody'); if (body) body.style.opacity = on ? '' : '0.4'; if (typeof drawEditor === 'function' && S.pats.length) drawEditor(); };
-  b.onclick = () => setParam(p, p.v >=)PTHTML"
-R"PTHTML( 0.5 ? 0 : 1);
+  b.onclick = () => setParam(p, p.v >= 0.5 ? 0 : 1);
   b.onmouseenter = () => hint('Pitch On/Off: Off plays every tap as a plain echo, with no pitch shifting (the notes stay for when you turn it back on).'); b.onmouseleave = () => hint();
   b.oncontextmenu = (e) => { e.preventDefault(); learnMenu(p, e.clientX, e.clientY); };
   bind(p, paint); setTimeout(paint, 0); return b;
 }
 function resChip() { // v0.4.3: the Resonator lives on its own page; this shows whether it is on and opens it
-  const on = P('Resonator'), b = h('button', { class: 'btn sm', style: 'width:100%;text-align:left;white-space:nowrap;overflow:hidden' });
+  const on = P('Resonator'), b = h('button', { class: 'btn sm', style: 'width:170px;text-align:left;white-space:nowrap;overflow:hidden' });
   const paint = () => { const m = P('Resonator Model'); b.textContent = (on.v >= 0.5 ? '● ' : '○ ') + 'Resonator' + (on.v >= 0.5 && m ? ' · ' + m.labels[Math.round(m.v)] : '') + '  ›'; b.classList.toggle('on', on.v >= 0.5); };
   bind(on, paint); if (P('Resonator Model')) bind(P('Resonator Model'), paint);
   b.onclick = () => { S.tab = 'resonator'; buildTabs(); buildPage(); };
@@ -648,21 +650,17 @@ function buildParts() {
   const col = 'var(--pitch)';
   pr.append(
     part('ECHOES', '', 'var(--echo)', diceBtns('echoes'),
-      h('div', { style: 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 0;justify-items:center' },
-        knob(P('Mix'), 'Mix', null, 'Mix: the dry sound stays whole up to 50 %, the echoes reach full level at 50 %.'), knob(P('Feedback'), 'Feedback', null, 'Feedback: how much of the pattern comes round again.'),
-        knob(P('Output'), 'Output', null, 'Output: the echoes’ level.'), knob(P('Low Cut'), 'Low Cut', null, 'Low Cut, on every repeat.'), knob(P('High Cut'), 'High Cut', null, 'High Cut, on every repeat.'),
-        h('div', { style: 'display:flex;align-items:center;height:62px' }, toggle(P('Climb'), 'Climb', 'Climb on: the taps feed back, so pitches stack on each repeat (shimmer). Off: the pattern repeats at the pitches you set.', true)))),
+      h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:space-evenly;justify-items:center;align-items:center' },
+        knob(P('Mix'), 'Mix', null, 'Mix: the dry sound stays whole up to 50 %, the echoes reach full level at 50 %.', 40, 66), knob(P('Feedback'), 'Feedback', null, 'Feedback: how much of the pattern comes round again.', 40, 66),
+        knob(P('Output'), 'Output', null, 'Output: the echoes’ level.', 40, 66), knob(P('Low Cut'), 'Low Cut', null, 'Low Cut, on every repeat.', 40, 66), knob(P('High Cut'), 'High Cut', null, 'High Cut, on every repeat.', 40, 66),
+        h('div', null, toggle(P('Climb'), 'Climb', 'Climb on: the taps feed back, so pitches stack on each repeat (shimmer). Off: the pattern repeats at the pitches you set.', true)))),
     part('PITCH', '', col, [pitchOnBtn(), modeSeg(), ...diceBtns('pitch')],
-      h('div', { class: 'row', id: 'pitchBody', style: 'gap:10px;align-items:stretch;flex:1' },
-        h('div', { class: 'col', style: 'gap:6px;width:128px;flex:none;justify-content:space-between' },
-          h('div', { class: 'col', style: 'gap:4px;align-items:flex-start' }, h('span', { class: 'lbl', text: 'TUNING' }), toggle(P('Keep Formants'), 'Keep formants', 'Keep formants (Smooth): a voice keeps its character as it is pitched, instead of chipmunking.', true),
-            h('span', { class: 'hint', style: 'font-size:10px', text: 'each tap: scroll or ▴▾ on it' })),
-          resChip()),
-        h('div', { style: 'width:1px;background:var(--line)' }),
-        h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px;justify-items:center;align-content:center' },
-          knob(P('Transpose'), 'Transpose', col, 'Transpose every tap (with a scale on, it moves in scale steps).', 36, 70), knob(P('Pitch Depth'), 'Depth', col, 'Depth: scales every tap’s own pitch (0 % flat, 200 % twice as wide).', 36, 70),
-          knob(P('Fine Tune'), 'Fine', col, 'Fine: every tap, in cents.', 36, 70), knob(P('Detune'), 'Detune', col, 'Detune: pulls the taps apart by up to this many cents (a chorus between the echoes).', 36, 70),
-          knob(P('Glide'), 'Glide', col, 'Glide: a tap moving to a new pitch slides there (Crisp).', 36, 70), knob(P('Grain'), 'Grain', col, 'Grain: how long Crisp’s seams are. Short: tighter, more grainy. Long: smoother, softer attacks.', 36, 70)))),
+      h('div', { id: 'pitchBody', style: 'display:flex;flex-direction:column;gap:4px;flex:1' },
+        h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:space-evenly;justify-items:center' },
+          knob(P('Transpose'), 'Transpose', col, 'Transpose every tap (with a scale on, it moves in scale steps).', 36, 74), knob(P('Pitch Depth'), 'Depth', col, 'Depth: scales every tap’s own pitch (0 % flat, 200 % twice as wide).', 36, 74),
+          knob(P('Fine Tune'), 'Fine', col, 'Fine: every tap, in cents.', 36, 74), knob(P('Detune'), 'Detune', col, 'Detune: pulls the taps apart by up to this many cents (a chorus between the echoes).', 36, 74),
+          knob(P('Glide'), 'Glide', col, 'Glide: a tap moving to a new pitch slides there (Crisp).', 36, 74), knob(P('Grain'), 'Grain', col, 'Grain: how long Crisp’s seams are. Short: tighter, more grainy. Long: smoother, softer attacks.', 36, 74)),
+        h('div', { class: 'row', style: 'gap:6px' }, toggle(P('Keep Formants'), 'Keep formants', 'Keep formants (Smooth): a voice keeps its character as it is pitched, instead of chipmunking.', true), h('div', { class: 'sp' }), resChip()))),
     h('div', { class: 'card part', id: 'tapCard' }));
   showTap();
   buildFilterRow();
@@ -684,8 +682,12 @@ function showTap() {
   const nl = t ? Object.keys(t[16] || {}).length : 0, root = rootNow(), tr = transposeNow();
   const heard = t ? heardSt(t) : 0;
   c.append(h('div', { class: 'bar', style: barStyle('var(--tap)') }, h('span', { class: 'ttl', text: t ? 'TAP ' + (S.sel + 1) : 'TAP' }),
-    h('span', { style: 'opacity:.92;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: t ? stText(t[3]) + ' · ' + pcName(root + t[3]) + (tr ? ' → sounds ' + pcName(root + heard) : '') + (nl ? ' · ' + nl + ' locked' : '') : 'click a drop' }), ...diceBtns('tap'), lockB));
-  if (!t) { c.append(h('div', { class: 'body' }, h('span', { class: 'hint', text: 'Click a drop in the pattern to edit that tap. Its note: ▴▾ here, the note buttons, arrow keys, or the scroll wheel on its dot. Draw a melody with ✎ Draw.' }))); return; }
+    h('span', { style: 'opacity:.92;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis', text: t ? stText(t[3]) + ' · ' + pcName(root + t[3]) + (tr ? ' → sounds ' + pcName(root + heard) : '') + (nl ? ' · ' + nl + ' locked' : '') : curPat().taps.length + ' in this pattern' }), ...diceBtns('tap'), lockB));
+  if (!t) { // no tap picked: the pattern's taps, to pick from
+    const ts = curPat().taps, g = h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(' + Math.max(4, Math.min(8, Math.ceil(ts.length / 2))) + ',minmax(0,1fr));grid-auto-rows:minmax(0,' + (ts.length <= 16 ? 66 : 34) + 'px);align-content:start;gap:' + (ts.length <= 8 ? 6 : 4) + 'px' });
+    ts.forEach((x, i) => g.append(h('button', { class: 'btn', style: 'height:auto;padding:0 6px;display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0;overflow:hidden;font-size:' + (ts.length <= 8 ? '16px;padding:0 12px' : '12px') + (x[0] ? '' : ';opacity:.5'), title: 'Tap ' + (i + 1) + (x[0] ? '' : ' (muted)') + ': edit it', onclick: () => selectTap(i) },
+      h('span', { class: 'hint', style: 'font-size:10px', text: i + 1 }), h('span', { text: S.names ? pcName(root + x[3]) : stText(x[3]) }))));
+    c.append(h('div', { class: 'body', style: 'gap:7px' }, h('span', { class: 'hint', text: ts.length ? 'Pick a tap here, or click its drop in the pattern.' : 'No taps yet: click in the pattern to add one, or draw a melody with ✎ Draw.' }), g)); return; }
   const bySemi = !!S.editSemi;
   const setSt = (st, chroma) => { t[3] = Math.max(-24, Math.min(24, st)); t[4] = t[4] || 0; t[21] = chroma ? 1 : 0; afterTap(); };
   const sc = SCALES[scaleNow()], oct = Math.floor((root + t[3]) / 12) * 12;
@@ -706,7 +708,7 @@ function showTap() {
   const rSeg = h('div', { class: 'seg sm' }); RC.forEach((n) => rSeg.append(h('button', { text: n === 1 ? 'Off' : n + '×', class: rc === n ? 'on' : '', onclick: () => { t[18] = n; afterTap(); } })));
   rSeg.onmouseenter = () => hint('Ratchets: the echo plays 2-8 times inside its step (rain rolls). Chance and conditions decide the whole roll.'); rSeg.onmouseleave = () => hint();
   const rRoll = h('button', { class: 'ib', text: '⚄', 'data-pop': '1', title: 'Ratchets across the pattern' }); rRoll.onclick = () => ratchetPop(rRoll);
-  const left = h('div', { class: 'col', style: 'gap:6px;width:262px;flex:none' },
+  const left = h('div', { class: 'col', style: 'gap:6px;width:270px;flex:none;justify-content:space-between' },
     h('div', { class: 'row', style: 'gap:5px' }, h('span', { class: 'lbl', text: 'NOTE' }), h('div', { class: 'sp' }), h('span', { class: 'hint', text: 'edit by' }), editSeg),
     h('div', { class: 'row', style: 'gap:8px;justify-content:center' },
       h('button', { class: 'ib', style: 'width:32px;height:30px', text: '▾', 'aria-label': 'Down one step', title: 'Down a ' + (bySemi ? 'semitone' : 'scale step') + ' (shift: an octave)', onclick: (e) => stepBy(-1, e) }),
@@ -717,13 +719,13 @@ function showTap() {
     h('div', { class: 'row', style: 'justify-content:space-around;gap:0' },
       miniKnob('Fine (this tap)', () => t[4], (v) => (t[4] = Math.round(v)), -50, 50, 0, (v) => (v > 0 ? '+' : '') + Math.round(v) + ' ct', { color: 'var(--pitch)', w: 84, help: 'Fine (this tap): this tap a little off its note, in cents (the Pitch card’s Fine moves every tap; they add).' }),
       miniKnob('Level', () => t[6], (v) => (t[6] = v), 0, 1, 0.8, pct, { help: 'Level (its velocity): also its stem in the pattern.' })));
-  const right = h('div', { class: 'col', style: 'gap:6px;flex:1;min-width:0' },
+  const right = h('div', { class: 'col', style: 'gap:5px;flex:)PTHTML"
+R"PTHTML(1;min-width:0;justify-content:space-between' },
     h('div', { class: 'row', style: 'gap:4px' }, h('span', { class: 'lbl', text: 'PLAY' }), h('button', { class: 'toggle sm' + (t[0] ? ' on' : ''), text: t[0] ? 'On' : 'Muted', onclick: () => { t[0] = t[0] ? 0 : 1; afterTap(); } }),
       h('div', { class: 'sp' }), h('span', { class: 'hint', text: 'plays' }), pick(S.conds, () => t[13], (v) => (t[13] = v), 88, 'Condition: which cycles the tap plays (1:2 the first of every two; First only the first after you press play).'), more),
     h('div', { class: 'row', style: 'gap:4px' }, h('span', { class: 'hint', text: 'pitch' }), segOf(['Crisp', 'Smooth', 'Spectral'], () => t[5], (v) => (t[5] = v), 'This tap’s pitch: Crisp (sharp attacks), Smooth (Signalsmith; needs ' + Math.round(S.smoothMs || 120) + ' ms of delay) or Spectral (needs ' + Math.round(S.specMs || 43) + ' ms).')),
     h('div', { class: 'row', style: 'justify-content:space-around;gap:0' },
-      miniKnob('Length', () => t[11], (v) => (t[11] = Math.max(0.02, v)), 0, 1, 1, (v) => (v >= 0.999 ? 'Hold' : pct(v)), { help: 'Length: the share of the cycle the tap stays open after its step. Hold: an ordinary echo.' )PTHTML"
-R"PTHTML(}),
+      miniKnob('Length', () => t[11], (v) => (t[11] = Math.max(0.02, v)), 0, 1, 1, (v) => (v >= 0.999 ? 'Hold' : pct(v)), { help: 'Length: the share of the cycle the tap stays open after its step. Hold: an ordinary echo.' }),
       miniKnob('Chance', () => t[12], (v) => (t[12] = v), 0, 1, 1, pct, { help: 'Chance: how likely the tap plays each cycle.' }),
       miniKnob('Fade', () => (t[20] != null ? t[20] : 0.3), (v) => (t[20] = v), 0, 1, 0.3, pct, { help: 'Ratchet fade: each repeat this much quieter.' })),
     h('div', { class: 'row', style: 'gap:4px' }, h('span', { class: 'lbl', text: 'RATCHET' }), rSeg, rRoll),
@@ -812,7 +814,8 @@ function drawCurve(cv, model, shape, cut, reso, morph, opts) {
   g.clearRect(0, 0, W, H);
   if (opts.grid) { g.strokeStyle = CV.page; g.lineWidth = 1; for (let k = 1; k < 4; ++k) { g.beginPath(); g.moveTo(W * k / 4, 0); g.lineTo(W * k / 4, H); g.moveTo(0, H * k / 4); g.lineTo(W, H * k / 4); g.stroke(); } }
   const db = fResponse(model, shape, cut, reso, morph, n), top = 18, bot = -42, y = (d) => 2 + (top - Math.max(bot, Math.min(top, d))) / (top - bot) * (H - 4);
-  g.beginPath(); db.forEach((d, i) => { const x = i / (n - 1) * W; i ? g.lineTo(x, y(d)) : g.moveTo(x, y(d)); });
+  g.beginPath(); db.forEach((d, i) => { const x = i / (n -)PTHTML"
+R"PTHTML( 1) * W; i ? g.lineTo(x, y(d)) : g.moveTo(x, y(d)); });
   g.strokeStyle = opts.color || CV.echo; g.lineWidth = opts.lw || 2; g.stroke();
   g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = 'rgba(74,134,173,.13)'; g.fill();
   if (opts.marker && model !== 'None') { const x = W * Math.log(440 * Math.pow(2, cut / 12) / 20) / Math.log(1000); g.setLineDash([4, 4]); g.strokeStyle = CV.lock; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, 4); g.lineTo(x, H - 4); g.stroke(); g.setLineDash([]); }
@@ -825,17 +828,16 @@ function buildFilterRow() {
   const mb = h('button', { class: 'btn', 'data-pop': '1', style: 'width:150px;text-align:left;overflow:hidden;text-overflow:ellipsis' });
   bind(modelP, () => (mb.textContent = modelName() + ' ▾'));
   mb.onclick = () => filterMenu(mb);
-  mb.onmouseenter = () => hint('The filter: every model from Gullay. Click for the list, with a picture and a description)PTHTML"
-R"PTHTML( of how each one works and sounds.'); mb.onmouseleave = () => hint();
-  const cv = h('canvas', { width: 360, height: 88, style: 'width:180px;height:44px;border-radius:6px;border:1px solid var(--line);background:var(--raised)' });
-  const paint = () => drawCurve(cv, modelName(), shapeName(), P('Filter Cutoff').v, P('Filter Reso').v, P('Filter Morph').v, { marker: true, lw: 3 });
+  mb.onmouseenter = () => hint('The filter: every model from Gullay. Click for the list, with a picture and a description of how each one works and sounds.'); mb.onmouseleave = () => hint();
+  const cv = h('canvas', { width: 360, height: 88, style: 'flex:1 1 0;min-width:0;width:0;height:48px;border-radius:6px;border:1px solid var(--line);background:var(--raised)' });
+  const paint = () => { if (cv.clientWidth > 0) { const w = Math.round(cv.clientWidth * 2), hh = Math.round(cv.clientHeight * 2); if (cv.width !== w) cv.width = w; if (cv.height !== hh) cv.height = hh; } drawCurve(cv, modelName(), shapeName(), P('Filter Cutoff').v, P('Filter Reso').v, P('Filter Morph').v, { marker: true, lw: 3 }); };
+  setTimeout(paint, 0);
   ['Filter', 'Filter Shape', 'Filter Cutoff', 'Filter Reso', 'Filter Morph'].forEach((n) => bind(P(n), paint));
   fr.append(h('span', { class: 'ttl', text: 'FILTER' }), mb, cv,
     dropdown(shapeP, 150, 'Shape: the chosen filter’s variant.', () => S.shapes[Math.round(modelP.v)] || ['Default']),
     ...[['Filter Cutoff', 'Cutoff'], ['Filter Reso', 'Reso'], ['Filter Morph', 'Morph'], ['Filter Send', 'Send'], ['Filter Mix', 'Mix']].map(([n, l]) => knob(P(n), l, 'var(--echo)', n.replace('Filter ', 'Filter: ') + (n === 'Filter Send' ? ' (how much goes into the filter; 0 % bypasses it)' : n === 'Filter Mix' ? ' (how much of its result you hear)' : '') + '. The picture follows.', 30, 54)),
     seg(P('Filter Place'), ['Out', 'In', 'Loop'], 'Place. Out: on every tap’s echo, each with its own filter (so taps can lock it). In: before the memory. Loop: in the repeats.'),
-    tapFiltChip(),
-    h('div', { class: 'sp' }), ...diceBtns('filter'));
+    tapFiltChip(), ...diceBtns('filter'));
   bind(modelP, () => fire(shapeP.id));
 }
 function tapFiltChip() { // v0.4.6: how many taps of this pattern have their own filter, and what they do with the Filter
@@ -897,7 +899,7 @@ function buildPage() {
 }
 // ----- v0.4.3: the Resonator, its own page (laid out like Gullay's Hymn: what rings, how it rings, how much)
 function pageResonator(pg) {
-  const col = 'var(--pitch)', K = (n, l, help) => knob(P(n), l, col, help, 44, 72);
+  const col = 'var(--pitch)', K = (n, l, help) => knob(P(n), l, col, help, 54, 76);
   const cv = h('canvas', { id: 'resCv', width: 900, height: 220, style: 'width:100%;flex:1 1 0;min-height:0;height:0;border-radius:8px;border:1px solid var(--line)' });
   pg.append(cardT('RING', [toggle(P('Resonator'), 'On', 'The Resonator (after Gullay’s Tune): each echo rings at its own note.', true), ...diceBtns('pitch')], 'flex:0 0 300px',
       h('div', { class: 'row', style: 'gap:8px' }, h('span', { class: 'lbl', style: 'width:58px', text: 'MODEL' }), dropdown(P('Resonator Model'), 110, 'String: a plucked string. Modal: a struck bar (bell-like). Comb: metallic, brighter.', null, true)),
@@ -907,7 +909,7 @@ function pageResonator(pg) {
     cardT('SHAPE', [h('span', { class: 'hint', text: 'how it rings' })], 'flex:1', cv,
       h('div', { class: 'row', style: 'gap:6px;justify-content:space-evenly' }, K('Resonator Decay', 'Decay', 'Decay: how long it rings.'), K('Resonator Bright', 'Bright', 'Bright: how much of the ring’s top end lasts.'), K('Resonator Spread', 'Spread', 'Spread: each tap’s ring a little off the others.'))),
     cardT('OUTPUT', [], 'flex:0 0 220px', h('div', { class: 'row', style: 'gap:6px;justify-content:space-evenly;flex:1;align-items:center' }, K('Resonator Drive', 'Drive', 'Drive: saturation in the ring.'), K('Resonator Mix', 'Mix', 'Mix: how much of the ring you hear.')),
-      h('span', { class: 'hint', style: 'font-size:10.5px', text: 'The ring adds to the echo; Mix at 100 % is all ring.' })));
+      h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Mix at 100\u00a0% is all ring.' })));
   ['Resonator', 'Resonator Model', 'Resonator Decay', 'Resonator Bright', 'Resonator Spread', 'Resonator Tune', 'Resonator Drive'].forEach((n) => P(n) && bind(P(n), () => drawRes()));
   setTimeout(drawRes, 0);
 }
@@ -924,20 +926,20 @@ function drawRes() {
   g.fillStyle = CV.pitch; g.globalAlpha = on ? 0.13 : 0.06; g.beginPath(); g.moveTo(0, H / 2); for (let i = 0; i <= W; i += 4) g.lineTo(i, H / 2 - env(i / W) * H * 0.44); for (let i = W; i >= 0; i -= 4) g.lineTo(i, H / 2 + env(i / W) * H * 0.44); g.fill(); g.globalAlpha = 1;
   // a few taps' rings, spread apart
   const copies = sp > 0.02 ? 3 : 1;
-  for (let c = 0; c < copies; ++c) { const det = 1 + (c - 1) * sp * 0.06; g.strokeStyle = CV.pitch; g.globalAlpha = (on ? 1 : 0.35) * (c === 1 || copies === 1 ? 1 : 0.35); g.lineWidth = c === 1 || copies === 1 ? 2.2 : 1.4; g.beginPath();
+  for (let c = 0; c < copies; ++c) { const det = 1 + (c - 1) * sp * 0.06; g.strokeStyle = CV.pitch; g.globalAlpha = (on ? 1 : )PTHTML"
+R"PTHTML(0.35) * (c === 1 || copies === 1 ? 1 : 0.35); g.lineWidth = c === 1 || copies === 1 ? 2.2 : 1.4; g.beginPath();
     for (let i = 0; i <= W; i += 2) { const x = i / W; let v = wave(x, det) * env(x) * 0.62; v = Math.tanh(v * (1 + dr * 4)) / Math.tanh(1 + dr * 4) ; const y = H / 2 - v * H * 0.44; i ? g.lineTo(i, y) : g.moveTo(i, y); } g.stroke(); }
   g.globalAlpha = 1; g.fillStyle = CV.dim; g.font = '600 ' + Math.round(H * 0.075) + 'px -apple-system,sans-serif';
   g.fillText((P('Resonator Model').labels[model] || '') + (on ? '' : ' · off'), 10, Math.round(H * 0.11));
 }
 function pageCharacter(pg) { // v0.4.3: four cards, big knobs
   const mini = (g) => h('button', { class: 'ib', style: 'width:22px;height:20px;font-size:11px', text: '⚄', title: 'Randomize ' + g, onclick: (e) => { remember(); const w = e.shiftKey ? S.wild * 0.3 : S.wild; (CHAR_PARTS[g] || []).forEach((n) => rollParam(P(n), w)); toast('Rolled ' + g); } });
-  const K = (p, l, help) => knob(p, l, null, help, 46, 72);
+  const K = (p, l, help) => knob(p, l, null, help, 62, 74);
   const knobs = (...k) => h('div', { class: 'row', style: 'gap:6px;justify-content:space-evenly;flex:1;align-items:center' }, ...k);
-  const foot = (...k) => h('div', { class: 'row', style: 'gap:6px;justify-content:center;flex-wrap:wrap' }, ...k);
+  const foot = (...k) => h('div', { class: 'row', style: 'gap:6px;justify-content:center;flex-wrap:wrap;min-height:20px' }, ...k);
   pg.append(
     cardT('CLARITY', [mini('Clarity')], 'flex:1.15',
-      modeKnobs(P('Clarity Bits'), () => { const)PTHTML"
-R"PTHTML( m = Math.round(P('Clarity Bits').v);
+      modeKnobs(P('Clarity Bits'), () => { const m = Math.round(P('Clarity Bits').v);
         return [K(P('Memory Rate'), 'Rate', 'Clarity Rate: the memory runs slower (darker, grainier repeats). 48 kHz: clear.'),
           ...(m === 1 ? [K(P('16-bit Headroom'), 'Headroom', '16-bit Headroom: where it clips. Lower: it clips sooner (harder, crunchier repeats); 0 dB as before.')] : []),
           ...(m === 2 ? [K(P('12-bit Roll-off'), 'Roll-off', '12-bit Roll-off: where the top end goes (12 kHz as before; lower is darker, like older units).'), K(P('12-bit Grain'), 'Grain', '12-bit Grain: the hiss and grain under the 12 bits (25 % as before).')] : [])]; }),
@@ -967,19 +969,19 @@ const FOL = { inH: [], fH: [], dH: [] };
 function pageFollower(pg) {
   const sc = S.sc != null ? S.sc : -1;
   const scLine = h('span', { class: 'hint', id: 'scState' });
-  const paintSc = () => { const e = $('scState'); if (!e) return; const v = S.sc != null ? S.sc : -1; e.textContent = v < 0 ? 'no sidechain from the host (route a track to Patter’s sidechain input)' : v > 0.0005 ? 'receiving' : 'connected, silent'; };
+  const paintSc = () => { const e = $('scState'); if (!e) return; const v = S.sc != null ? S.sc : -1; e.textContent = v < 0 ? 'none from the host yet' : v > 0.0005 ? 'receiving' : 'connected, silent'; };
   void sc;
   pg.append(cardT('LISTENS TO', diceBtns('follower'), 'flex:0 0 300px',
     seg(P('Follower Listens To'), ['Input', 'Sidechain (DAW)', 'Both'], 'Input: what comes into Patter. Sidechain: another track in your DAW, through Patter’s sidechain input. Both: the louder of the two.'),
     h('div', { style: 'border:1px dashed var(--faint);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:3px' }, h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'SIDECHAIN' }), scLine),
       h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Send a track to Patter’s sidechain input (Bitwig: the device header).' })),
-    h('div', { class: 'row', style: 'gap:6px;align-items:center' }, // v0.4.7: one row (the card ran over)
+    h('div', { class: 'row', style: 'gap:2px;align-items:center;margin-top:auto' }, // v0.4.7: one row (the card ran over)
       h('div', { class: 'col', style: 'gap:3px' }, h('span', { class: 'lbl', text: 'CHANNEL' }), seg(P('Follower Channel'), ['L+R', 'Left', 'Right', 'Side'], 'Which channel it listens to.', true)),
       h('div', { class: 'sp' }),
-      knob(P('Follower Low Cut'), 'Low cut', null, 'Only hear part of it: a low cut on what it listens to (only the hats: 6 kHz).', 26, 48), knob(P('Follower High Cut'), 'High cut', null, 'Only hear part of it: a high cut on what it listens to (only the kick: 150 Hz).', 26, 48))));
-  const cv = h('canvas', { class: 'view', id: 'folView', width: 1040, height: 250, style: 'width:100%;height:125px' });
+      knob(P('Follower Low Cut'), 'Low cut', null, 'Only hear part of it: a low cut on what it listens to (only the hats: 6 kHz).', 30, 56), knob(P('Follower High Cut'), 'High cut', null, 'Only hear part of it: a high cut on what it listens to (only the kick: 150 Hz).', 30, 66))));
+  const cv = h('canvas', { class: 'view', id: 'folView', width: 1140, height: 250, style: 'width:100%;flex:1 1 0;height:0;min-height:0' });
   pg.append(cardT('ENVELOPE', [h('span', { class: 'hint', text: 'grey: what it hears · blue: the follower' })], 'flex:1', cv,
-    h('div', { class: 'row', style: 'gap:2px' }, knob(P('Follower Attack'), 'Attack'), knob(P('Follower Release'), 'Release'), knob(P('Follower Gain'), 'Gain'), knob(P('Follower Threshold'), 'Threshold', null, 'Threshold: below this it reads 0; Gate mode opens above it.')),
+    h('div', { class: 'row', style: 'justify-content:space-evenly' }, knob(P('Follower Attack'), 'Attack'), knob(P('Follower Release'), 'Release'), knob(P('Follower Gain'), 'Gain'), knob(P('Follower Threshold'), 'Threshold', null, 'Threshold: below this it reads 0; Gate mode opens above it.')),
     h('div', { class: 'row', style: 'gap:5px' }, h('span', { class: 'lbl', text: 'MODE' }), seg(P('Follower Mode'), ['Smooth', 'Gate', 'Peak hold'], 'Smooth: follows the level. Gate: on or off at the threshold. Peak hold: up at once, held a moment, then the release.', true),
       h('span', { class: 'lbl', text: 'OUTPUT' }), seg(P('Follower Output'), ['Rises when loud', 'Falls when loud'], 'Which way it moves.', true))));
   const routes = h('div', { class: 'col', style: 'gap:4px' });
@@ -988,7 +990,7 @@ function pageFollower(pg) {
       routes.append(h('div', { class: 'row', style: 'gap:5px' }, h('span', { class: 'hint', text: '→' }), dropdown(P('Mod ' + k + ' Target'), 130, 'Where route ' + k + ' goes.', null, true), bipBar(P('Mod ' + k + ' Amount'), k))); }
     if (!n) routes.append(h('span', { class: 'hint', text: 'No routes from the Follower yet.' })); };
   paintRoutes();
-  const dcv = h('canvas', { class: 'view', id: 'duckView', width: 600, height: 90, style: 'width:300px;height:45px' });
+  const dcv = h('canvas', { class: 'view', id: 'duckView', width: 600, height: 90, style: 'width:100%;height:45px;flex:none;margin-top:auto' });
   pg.append(cardT('WHERE IT GOES', [h('button', { class: 'btn sm', text: '+ Route', onclick: () => { addRoute('Follower', 'Filter Cutoff', 0.4); paintRoutes(); } })], 'flex:0 0 340px',
     h('span', { class: 'hint', style: 'font-size:10.5px', text: '“Follower” is a source in Modulation: these are the same routes.' }), routes,
     h('div', { style: 'height:1px;background:var(--line)' }),
@@ -998,7 +1000,7 @@ function pageFollower(pg) {
   S.folPaint = () => { paintSc(); drawFollower(); };
 }
 function drawFollower() {
-  const cv = $('folView'); if (!cv) return; const g = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const cv = $('folView'); if (!cv) return; { const hh = Math.round(cv.clientHeight * cv.width / Math.max(1, cv.clientWidth)); if (hh > 40 && hh !== cv.height) cv.height = hh; } const g = cv.getContext('2d'), W = cv.width, H = cv.height;
   g.fillStyle = CV.raised; g.fillRect(0, 0, W, H);
   const thr = P('Follower Threshold'), y = (v) => H - 8 - Math.max(0, Math.min(1, v)) * (H - 16);
   const ty = y((thr.v + 72) / 72); g.strokeStyle = CV.lock; g.setLineDash([8, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(0, ty); g.lineTo(W, ty); g.stroke(); g.setLineDash([]);
@@ -1019,7 +1021,8 @@ function drawDropShape(g, x, y, r, col, sel, alpha) {
   g.arc(x, y + r * 0.1, r, 0, Math.PI, false); g.bezierCurveTo(x - r, y - r * 0.4, x - r * 0.35, y - r * 1.2, x, y - r * 1.9); g.fill();
   if (sel) { g.strokeStyle = CV.ink; g.lineWidth = 3; g.stroke(); } g.globalAlpha = 1;
 }
-function umbrellaTop(g, cx, cy, R) {
+function umbrellaTop(g, cx, cy,)PTHTML"
+R"PTHTML( R) {
   for (let k = 0; k < 8; ++k) { const a0 = k * Math.PI / 4 - Math.PI / 2, a1 = a0 + Math.PI / 4; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + R * Math.cos(a0), cy + R * Math.sin(a0)); g.lineTo(cx + R * Math.cos(a1), cy + R * Math.sin(a1)); g.closePath(); g.fillStyle = k % 2 ? '#e4e7f6' : '#c9cdee'; g.fill(); g.strokeStyle = CV.space; g.lineWidth = 2; g.stroke(); }
   g.fillStyle = CV.space; g.beginPath(); g.arc(cx, cy, R * 0.07, 0, Math.PI * 2); g.fill();
 }
@@ -1034,8 +1037,7 @@ function paintSpace() { paintMini(); if (S.tab === 'space') paintSpacePage(); }
 const SPM = (d) => 0.5 * Math.pow(40, d); // a tap's distance (0..1) in metres
 const SP_RIM = 40; // the 20 m ring sits this far inside the edge, clear of the front/back/L/R labels
 const SP_HEAD = 34; // the listener's head on the top view (canvas px): the nearest place (0.5 m) is just outside it
-const spR = (m, R) => SP_HEAD + (Math.log(Math.max(0.5, m) / 0.5)PTHTML"
-R"PTHTML() / Math.log(40)) * (R - SP_HEAD); // metres to radius (a log scale)
+const spR = (m, R) => SP_HEAD + (Math.log(Math.max(0.5, m) / 0.5) / Math.log(40)) * (R - SP_HEAD); // metres to radius (a log scale)
 function pageSpace(pg) {
   const top = h('canvas', { class: 'view', id: 'spTop', width: 420, height: 420, style: 'width:206px;height:206px;cursor:crosshair;touch-action:none' });
   const side = h('canvas', { class: 'view', id: 'spSide', width: 260, height: 420, style: 'width:128px;height:206px;cursor:crosshair;touch-action:none' });
@@ -1053,18 +1055,17 @@ function pageSpace(pg) {
     const mv = (ev) => { const [mx, my] = pt(side, ev), cx = 40, cy = side.height / 2; t[14] = Math.max(-1, Math.min(1, Math.atan2(cy - my, Math.max(1, mx - cx)) / (Math.PI / 2))); spDragPaint(); };
     mv(e); side.onpointermove = mv; side.onpointerup = side.onpointercancel = () => { side.onpointermove = null; afterTap(); paintSpacePage(); }; };
   const snapSeg = h('div', { class: 'seg sm' }); [[0, 'Off'], [15, '15°'], [30, '30°']].forEach(([v, l]) => snapSeg.append(h('button', { text: l, class: (S.spSnap || 0) === v ? 'on' : '', onclick: () => { S.spSnap = v; buildPage(); } })));
-  pg.append(cardT('PLACES', [h('span', { class: 'hint', text: 'snap' }), snapSeg, toggle(P('Space'), 'Space', 'Space: the echoes placed around your head (each tap its own place; Pan is not used while Space is on). Top view: drag a drop for direction and distance (rings at 1, 4 and 20 m). Side: drag for height.', true), ...diceBtns('space')], 'flex:0 0 400px',
+  pg.append(cardT('PLACES', [h('span', { class: 'hint', text: 'snap' }), snapSeg, toggle(P('Space'), 'Space', 'Space: the echoes placed around your head (each tap its own place; Pan is not used while Space is on). Top view: drag a drop for direction and distance (rings at 1, 4 and 20 m). Side: drag for height.', true), ...diceBtns('space')], 'flex:0 0 368px',
     h('div', { class: 'row', style: 'gap:8px;align-items:flex-start' }, top, side)));
-  const sel = h('div', { class: 'col', style: 'gap:6px', id: 'spSel' });
-  pg.append(cardT('THE SELECTED TAP', [], 'flex:0 0 392px', sel));
+  const sel = h('div', { class: 'col', style: 'gap:8px;flex:1;justify-content:space-between', id: 'spSel' });
+  pg.append(h('div', { class: 'card', style: 'flex:0 0 312px' }, sel));
   const table = h('div', { id: 'spTable', class: 'col', style: 'gap:2px;overflow:auto;flex:1 1 0;min-height:44px' });
-  pg.append(cardT('ROOM AND LISTENER', [], 'flex:1',
-    h('div', { class: 'row', style: 'gap:0;flex-wrap:wrap' }, knob(P('Space Mix'), 'Mix', 'var(--space)', null, 30), knob(P('Room'), 'Reflections', 'var(--space)', 'Reflections: four close walls around you.', 30, 62), knob(P('Room Size'), 'Room size', 'var(--space)', null, 30, 58), knob(P('Room Damping'), 'Damping', 'var(--space)', null, 30, 56),
-      knob(P('Head Size'), 'Head', 'var(--space)', 'Head size: how far apart your ears are (the time between them).', 30), knob(P('Head Shadow'), 'Shadow', 'var(--space)', 'Head shadow: how much your head darkens the far ear.', 30), knob(P('Front/Back'), 'Front/back', 'var(--space)', 'How much darker a tap is behind you.', 30, 60), knob(P('Air'), 'Air', 'var(--space)', 'Air: far taps lose their highs.', 30),
-      knob(P('Space Size'), 'Size', 'var(--space)', 'Size: every distance scaled.', 30), knob(P('Orbit'), 'Orbit', 'var(--space)', 'Orbit: turns every tap around you.', 30),
-    h('div', { class: 'col', style: 'gap:5px;margin-left:8px;justify-content:center;align-items:flex-start' }, h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'DISTANCE' }), seg(P('Distance Law'), ['Real', 'Gentle', 'Flat'], 'How level falls with distance. Real: as in a room (1/r). Gentle: softer. Flat: distance only darkens.', true),
+  pg.append(cardT('ROOM AND LISTENER', [], 'flex:1', h('div', { style: 'flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 1px 252px;gap:10px' },
+    h('div', { style: 'display:flex;flex-direction:column;justify-content:space-between' }, h('div', { style: 'display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 0;justify-items:center' }, knob(P('Space Mix'), 'Mix', 'var(--space)', null, 30), knob(P('Room'), 'Reflections', 'var(--space)', 'Reflections: four close walls around you.', 30, 62), knob(P('Space Size'), 'Size', 'var(--space)', 'Size: every distance scaled.', 30), knob(P('Room Size'), 'Room size', 'var(--space)', null, 30, 58), knob(P('Air'), 'Air', 'var(--space)', 'Air: far taps lose their highs.', 30),
+      knob(P('Head Size'), 'Head', 'var(--space)', 'Head size: how far apart your ears are (the time between them).', 30), knob(P('Front/Back'), 'Front/back', 'var(--space)', 'How much darker a tap is behind you.', 30, 60), knob(P('Head Shadow'), 'Shadow', 'var(--space)', 'Head shadow: how much your head darkens the far ear.', 30), knob(P('Room Damping'), 'Damping', 'var(--space)', null, 30, 56), knob(P('Orbit'), 'Orbit', 'var(--space)', 'Orbit: turns every tap around you.', 30)),
+    h('div', { class: 'row', style: 'gap:8px;justify-content:space-between' }, labelled('DISTANCE', seg(P('Distance Law'), ['Real', 'Gentle', 'Flat'], 'How level falls with distance. Real: as in a room (1/r). Gentle: softer. Flat: distance only darkens.', true),
       ), toggle(P('Doppler'), 'Doppler', 'Doppler: the sound takes time to travel, so a tap that moves bends its pitch.', true))),
-    h('div', { style: 'height:1px;background:var(--line)' }), h('span', { class: 'lbl', text: 'EVERY TAP' }), table));
+    h('div', { style: 'background:var(--line)' }), h('div', { style: 'display:flex;flex-direction:column;gap:4px;min-height:0' }, h('span', { class: 'lbl', text: 'EVERY TAP' }), table))));
   paintSpacePage();
 }
 // while dragging: only the two views, the readouts and the pattern message, once a frame
@@ -1093,7 +1094,7 @@ function paintSide() {
 }
 function paintSpaceSel() {
   const box = $('spSel'); if (!box) return; box.innerHTML = ''; const t = selTap();
-  if (!t) { box.append(h('span', { class: 'hint', text: 'Click a drop (or a row of the table) to place that tap.' })); return; }
+  if (!t) { box.append(h('div', { class: 'col', style: 'gap:8px' }, h('span', { class: 'ttl', text: 'SELECTED TAP' }), h('span', { class: 'hint', text: 'Click a drop (or a row of the table) to place that tap.' }))); return; }
   const step = (label, get, set, d, fmtv, help) => h('div', { class: 'row', style: 'gap:3px' }, h('span', { class: 'lbl', style: 'width:62px;font-size:9.5px', text: label }),
     h('button', { class: 'ib', text: '−', onclick: (e) => { remember(); set(get() - d * (e.shiftKey ? 0.2 : 1)); afterTap(); paintSpacePage(); } }),
     h('span', { style: 'min-width:50px;text-align:center;font-weight:700;font-size:11px', text: fmtv(get()), title: help || '' }),
@@ -1104,24 +1105,24 @@ function paintSpaceSel() {
   box.append(h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'ttl', text: 'TAP ' + (S.sel + 1) }), h('div', { class: 'sp' }),
       h('button', { class: 'btn sm', text: 'Copy', onclick: () => { S.spClip = [t[22], t[14], t[15], t[23], t[24], t[25], t[26]]; toast('Place copied'); } }),
       h('button', { class: 'btn sm', text: 'Paste', onclick: () => { if (!S.spClip) return; remember(); [t[22], t[14], t[15], t[23], t[24], t[25], t[26]] = S.spClip; afterTap(); paintSpacePage(); } }),
-      h('button', { class: 'btn sm', text: 'Mirror', title: 'Left becomes right', onclick: () => { remember(); t[22] = -(t[22] || 0); afterTap(); paintSpacePage(); } }),
+      h('button',)PTHTML"
+R"PTHTML( { class: 'btn sm', text: 'Mirror', title: 'Left becomes right', onclick: () => { remember(); t[22] = -(t[22] || 0); afterTap(); paintSpacePage(); } }),
       h('button', { class: 'ib', text: '⚄', title: 'A random place for this tap', onclick: () => { remember(); t[22] = Math.round(rnd() * 360 - 180); t[14] = Math.round((rnd() * 1.4 - 0.5) * 100) / 100; t[15] = Math.round(rnd() * 80) / 100; afterTap(); paintSpacePage(); } })),
-    h('div', { class: 'row', style: 'gap:14px;align-items:center' },
+    h('div', { class: 'row', style: 'gap:8px;align-items:center' },
       ...[['ANGLE', 'a'], ['HEIGHT', 'e'], ['DISTANCE', 'd']].map(([l, k]) => h('div', { class: 'col', style: 'gap:1px;min-width:64px' }, h('span', { class: 'lbl', style: 'font-size:9.5px', text: l }), h('span', { 'data-rd': k, style: 'font-weight:800;font-size:13px', text: SP_RD[k](t) }))),
       h('div', { class: 'sp' }),
       miniKnob('Width', () => t[23] || 0, (v) => (t[23] = v), 0, 1, 0, (v) => Math.round(v * 100) + ' %', { color: 'var(--space)', help: 'Width: how wide this tap spreads around its place.' })),
-    h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Drag any drop: on top for its direction and distance, on the side for its height.' }),
+    h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Drag a drop: top view for direction and distance, side view for height.' }),
     h('div', { style: 'height:1px;background:var(--line)' }),
     h('div', { class: 'row', style: 'gap:5px' }, h('span', { class: 'lbl', text: 'MOVE' }), moves),
     h('div', { class: 'row', style: 'gap:10px;justify-content:center' }, miniKnob('Speed', () => (t[25] != null ? t[25] : 0.3), (v) => (t[25] = v), 0, 1, 0.3, (v) => (0.05 * Math.pow(2, v * 5.32)).toFixed(2) + ' Hz', { color: 'var(--space)', help: 'How fast it moves.' }),
       miniKnob('Range', () => (t[26] != null ? t[26] : 0.5), (v) => (t[26] = v), 0, 1, 0.5, (v) => Math.round(v * 100) + ' %', { color: 'var(--space)', help: 'How far it moves (Swing: ±90° at full; Rise: up and down; Approach: how near it comes).' })));
 }
 function paintSpaceTable() {
-  )PTHTML"
-R"PTHTML(const box = $('spTable'); if (!box) return; box.innerHTML = '';
+  const box = $('spTable'); if (!box) return; box.innerHTML = '';
   const MV = ['Static', 'Orbit', 'Swing', 'Rise', 'Approach'];
-  box.append(h('div', { style: 'display:grid;grid-template-columns:28px 1fr 1fr 1fr 1fr 1fr;gap:4px;font-size:10px;color:var(--dim);font-weight:700' }, ...['#', 'ANGLE', 'HEIGHT', 'DISTANCE', 'WIDTH', 'MOVE'].map((x) => h('span', { text: x }))));
-  curPat().taps.forEach((t, i) => box.append(h('div', { style: 'display:grid;grid-template-columns:28px 1fr 1fr 1fr 1fr 1fr;gap:4px;font-size:11px;cursor:pointer;padding:1px 0;border-radius:4px;' + (i === S.sel ? 'background:var(--sel);font-weight:700' : ''), onclick: () => { selectTap(i); paintSpacePage(); } },
+  box.append(h('div', { style: 'display:grid;grid-template-columns:16px 37px 46px 42px 42px minmax(0,1fr);gap:4px;font-size:10px;color:var(--dim);font-weight:700' }, ...['#', 'ANGLE', 'HEIGHT', 'DIST', 'WIDTH', 'MOVE'].map((x) => h('span', { text: x }))));
+  curPat().taps.forEach((t, i) => box.append(h('div', { style: 'display:grid;grid-template-columns:16px 37px 46px 42px 42px minmax(0,1fr);gap:4px;font-size:11px;cursor:pointer;padding:1px 0;border-radius:4px;' + (i === S.sel ? 'background:var(--sel);font-weight:700' : ''), onclick: () => { selectTap(i); paintSpacePage(); } },
     h('span', { text: i + 1 }), h('span', { text: Math.round(t[22] || 0) + '°' }), h('span', { text: Math.round((t[14] || 0) * 90) + '°' }), h('span', { text: SPM(t[15] || 0).toFixed(1) + ' m' }), h('span', { text: Math.round((t[23] || 0) * 100) + '%' }), h('span', { text: MV[t[24] || 0] }))));
 }
 function drawWindow() { // Droplet's panes (v0.4.3): every tap's drop falls like rain; the puddle under it shows how far it moves that tap now
@@ -1208,19 +1209,19 @@ function pageWeather(pg) {
   bind(P('Weather'), paintName); S.weatherName = paintName;
   const what = h('div', { class: 'seg sm', style: 'flex:none' }); ['Depths', 'Moves', 'Both'].forEach((l, i) => what.append(h('button', { text: l, class: (S.wRoll || 0) === i ? 'on' : '', onclick: () => { S.wRoll = i; buildPage(); } })));
   const wild = h('input', { type: 'range', min: 0, max: 100, value: Math.round((S.wWild != null ? S.wWild : 0.5) * 100), style: 'width:90px', 'aria-label': 'How wild' }); wild.oninput = () => (S.wWild = wild.value / 100);
-  const roll = () => { remember(); const wl = S.wWild != null ? S.wWild : 0.5; WNAMES.forEach((n) => { const dp = P('Weather Depth ' + n), on = P('Weather Moves ' + n);
+  const roll = () => )PTHTML"
+R"PTHTML({ remember(); const wl = S.wWild != null ? S.wWild : 0.5; WNAMES.forEach((n) => { const dp = P('Weather Depth ' + n), on = P('Weather Moves ' + n);
     if ((S.wRoll || 0) !== 1) setParam(dp, Math.max(0, Math.min(1, dp.v + (rnd() * 2 - 1) * wl))); if ((S.wRoll || 0) !== 0) setParam(on, rnd() < 0.25 * wl ? 0 : 1); }); buildPage(); };
   pg.append(cardT('WEATHER', [], 'flex:0 0 320px',
-    h('div', { class: 'row', style: 'gap:10px;align-items:center' }, big, h('canvas', { class: 'wx', width: 420, height: 220, style: 'flex:1;min-width:0;height:110px;border-radius:9px;border:1px solid var(--line)' })),
+    h('div', { class: 'row', style: 'gap:10px;align-items:center' }, big, h('canvas', { class: 'wx', width: 420, height: 224, style: 'flex:1;min-width:0;height:100px;border-radius:9px;border:1px solid var(--line)' })),
     h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, seg(P('Weather Curve'), ['Gentle', 'Even', 'Quick'], 'Curve: how fast the weather comes in as you turn the knob.', true), h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Clear: exactly as set.' })),
     h('div', { style: 'height:1px;background:var(--line)' }),
     h('div', { class: 'row', style: 'gap:5px' }, h('span', { class: 'lbl', text: 'DRIFT' }), toggle(P('Weather Drift'), 'On', 'Drift: the sky changes by itself, a slow random walk around the knob.', true), knob(P('Weather Drift Range'), 'Range', 'var(--rain)', 'How far it drifts from the knob.', 30, 52),
       h('div', { class: 'col', style: 'gap:3px' }, h('span', { class: 'hint', text: 'every' }), seg(P('Weather Drift Every'), ['1 bar', '4', '8', '16'], 'How often the drift picks a new place (it glides there).', true)))));
-  const bars = h('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px' });
+  const bars = h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;align-content:space-evenly' });
   const paint = () => { bars.innerHTML = ''; const w = S.weatherNow != null ? S.weatherNow : P('Weather').v, c = Math.round(P('Weather Curve').v), amt = c === 0 ? w * w : c === 2 ? Math.sqrt(w) : w;
     WNAMES.forEach((n) => { const dp = P('Weather Depth ' + n), on = P('Weather Moves ' + n), isOn = on.v >= 0.5;
-      const )PTHTML"
-R"PTHTML(bar = h('div', { class: 'wbar', style: 'height:18px' }, h('i', { style: 'width:' + (isOn ? dp.v * 100 : 0) + '%' }), h('b', { style: 'top:5px;height:8px;width:' + (isOn ? dp.v * amt * 100 : 0) + '%' }));
+      const bar = h('div', { class: 'wbar', style: 'height:18px' }, h('i', { style: 'width:' + (isOn ? dp.v * 100 : 0) + '%' }), h('b', { style: 'top:5px;height:8px;width:' + (isOn ? dp.v * amt * 100 : 0) + '%' }));
       const setFrom = (e) => { const r = bar.getBoundingClientRect(); setParam(dp, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))); paint(); };
       bar.onpointerdown = (e) => { bar.setPointerCapture(e.pointerId); setFrom(e); bar.onpointermove = setFrom; bar.onpointerup = () => (bar.onpointermove = null); };
       bars.append(h('div', { style: 'display:grid;grid-template-columns:100px minmax(0,1fr) 38px auto;gap:5px;align-items:center;' + (isOn ? '' : 'opacity:.5') },
@@ -1296,7 +1297,8 @@ function rollInput(cv) {
   const hitNote = (mx, my) => { const G = rollGeom(), steps = Math.round(G.p.len * G.p.grid), stepW = G.iw / Math.max(1, steps);
     for (let i = G.p.taps.length - 1; i >= 0; --i) { const t = G.p.taps[i], x = G.xOfB(t[1] - 1 / G.p.grid), y = G.yOfSt(Math.round(t[3])), w = t[11] >= 0.999 ? stepW : Math.max(stepW * 0.6, t[11] * G.iw);
       if (mx >= x && mx <= x + w && my >= y && my <= y + G.rh) return { i, edge: mx > x + w - 14 }; } return null; };
-  const rowAt = (my) => { const G = rollGeom(); const k = Math.max(0, Math.min(G.rows.length - 1, Math.floor((my - PRL.top) / G.rh))); return G.rows[k]; };
+  const rowAt = (my) => { const G = rollGeom(); const k = Math.max(0, Math.min)PTHTML"
+R"PTHTML((G.rows.length - 1, Math.floor((my - PRL.top) / G.rh))); return G.rows[k]; };
   cv.onpointerdown = (e) => { const [mx, my] = pos(e), G = rollGeom(), p = G.p; cv.setPointerCapture(e.pointerId);
     if (my > PRL.H - PRL.vel) { const hn = p.taps.findIndex((t) => Math.abs(G.xOfB(t[1] - 0.5 / p.grid) - mx) < G.iw / Math.max(1, Math.round(p.len * p.grid)) / 2); if (hn >= 0) { remember(); drag = { kind: 'vel', i: hn }; S.sel = hn; cv.onpointermove(e); } return; }
     const hit = hitNote(mx, my);
@@ -1309,8 +1311,7 @@ function rollInput(cv) {
     if (drag.kind === 'vel') t[6] = Math.max(0.05, Math.min(1, (PRL.H - 6 - my) / (PRL.vel - 16)));
     else if (drag.kind === 'len') { const end = G.bOfX(mx), startB = t[1] - 1 / p.grid; t[11] = Math.max(0.02, Math.min(1, (end - startB) / p.len)); if (t[11] > 0.97) t[11] = 1; }
     else { const db = Math.round((G.bOfX(mx) - G.bOfX(drag.mx)) * p.grid) / p.grid, nb = Math.max(1 / p.grid, Math.min(p.len, drag.b0 + db)); if (!p.taps.some((o, k) => k !== drag.i && Math.abs(o[1] - nb) < 1e-4)) t[1] = nb;
-      const st = rowAt(my); t[3] = st; t[21] = S.editSemi && SCALES[scaleNow()].length && !SCALES[scaleNow()].includes(((st % 12) + 12) % 12) ?)PTHTML"
-R"PTHTML( 1 : 0; }
+      const st = rowAt(my); t[3] = st; t[21] = S.editSemi && SCALES[scaleNow()].length && !SCALES[scaleNow()].includes(((st % 12) + 12) % 12) ? 1 : 0; }
     drawRoll(); drawEditor(); };
   cv.onpointerup = () => { if (drag) { if (drag.kind === 'move') sortTaps(curPat()); drag = null; afterTap(); drawRoll(); } };
   cv.ondblclick = (e) => { const [mx, my] = pos(e), hit = hitNote(mx, my); if (!hit) return; remember(); curPat().taps.splice(hit.i, 1); S.sel = -1; afterTap(); drawRoll(); };
@@ -1357,7 +1358,7 @@ function bipBar(p, k) {
 }
 function pageMod(pg) {
   const depth = h('div', { class: 'row', style: 'gap:0;flex-wrap:wrap' }, ...['LFO 1', 'LFO 2', 'LFO 3', 'Random', 'Follower', 'Wheel', 'Velocity'].map((n) => knob(P(n + ' Depth'), n, 'var(--rain)', n + ' Depth: every route from it, scaled (0-200 %).', 28, 54)));
-  const rows = h('div', { style: 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 14px' });
+  const rows = h('div', { style: 'flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 16px;align-content:space-between' });
   const clip = S.modClip;
   for (let i = 1; i <= 16; ++i) {
     const sp = P('Mod ' + i + ' Source'), tp = P('Mod ' + i + ' Target'), ap = P('Mod ' + i + ' Amount'), wp = P('Mod ' + i + ' Swing');
@@ -1368,7 +1369,7 @@ function pageMod(pg) {
   }
   void clip;
   pg.append(cardT('SOURCES', [], 'flex:0 0 250px', h('span', { class: 'lbl', text: 'DEPTH OF EACH SOURCE' }), depth,
-      h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'RANDOM' }), valuePill(P('Random Rate')), h('span', { class: 'hint', text: 'a new value this often' })),
+      h('div', { class: 'row', style: 'gap:6px' }, h('span', { class: 'lbl', text: 'RANDOM' }), valuePill(P('Random Rate')), h('span', { class: 'hint', text: 'how often' })),
       h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Right-click any knob to modulate it, then drag it for the depth.' })),
     cardT('ROUTES', [h('span', { class: 'hint', text: 'the green line: each route moving now' }), ...diceBtns('mod')], 'flex:1', rows));
 }
@@ -1384,7 +1385,8 @@ function toDrawn(pts) { if (pts.length <= 32) return pts.map((p) => ({ x: p.x, y
 function fixPts(q) { q = q.slice(0, 32).sort((a, b) => a.x - b.x); if (q.length < 2) q = [{ x: 0, y: 0, t: 1 }, { x: 1, y: 0, t: 1 }]; q[0].x = 0; q[q.length - 1].x = 1; return q; }
 function sendCurve(i) { const pts = S.curves[i]; post('curve ' + i + ' ' + pts.length + ' ' + pts.map((q) => q.x.toFixed(4) + ' ' + q.y.toFixed(4) + ' ' + q.t.toFixed(3)).join(' ')); }
 const LC = { W: 1200, H: 360, M: 16 };
-const lx = (x) => LC.M + x * (LC.W - 2 * LC.M), ly = (y) => LC.M + (1 - (y + 1) / 2) * (LC.H - 2 * LC.M);
+const lx = (x) => LC.M + x * (LC.W - 2 * LC.M), ly = (y) => LC.)PTHTML"
+R"PTHTML(M + (1 - (y + 1) / 2) * (LC.H - 2 * LC.M);
 function pageLfos(pg) {
   S.lfo = S.lfo || 0; const i = S.lfo, pre = 'LFO ' + (i + 1) + ' ', shape = P(pre + 'Shape');
   const tabs = h('div', { class: 'col', style: 'gap:6px' });
@@ -1395,8 +1397,7 @@ function pageLfos(pg) {
   const shapes = h('div', { class: 'row', style: 'gap:3px;flex-wrap:wrap' }, ...LFO_SHAPES.map((n, k) => h('button', { class: 'btn sm' + (Math.round(shape.v) === k ? ' on' : ''), text: n, onclick: () => { setParam(shape, k); buildPage(); } })));
   const drawn = Math.round(shape.v) === 0;
   const tool = (n, f) => h('button', { class: 'btn sm', text: n, style: drawn ? '' : 'opacity:.4', onclick: () => { if (!drawn) return; S.curves[i] = fixPts(f(S.curves[i])); sendCurve(i); drawLfo(); } });
-  const tools = h('div', { class: 'row', style: 'gap:3px' }, tool('Invert', (q) => q.map((p) => ({ x: p.x, y: -p.y, t: p.t }))),)PTHTML"
-R"PTHTML( tool('Reverse', (q) => q.map((p) => ({ x: 1 - p.x, y: p.y, t: 1 / p.t })).reverse()),
+  const tools = h('div', { class: 'row', style: 'gap:3px' }, tool('Invert', (q) => q.map((p) => ({ x: p.x, y: -p.y, t: p.t }))), tool('Reverse', (q) => q.map((p) => ({ x: 1 - p.x, y: p.y, t: 1 / p.t })).reverse()),
     tool('Mirror', (q) => { const a = q.map((p) => ({ x: p.x / 2, y: p.y, t: p.t })); const b = q.slice(0, -1).reverse().map((p) => ({ x: 1 - p.x / 2, y: p.y, t: 1 })); return a.concat(b); }), tool('Flatten bends', (q) => q.map((p) => ({ x: p.x, y: p.y, t: 1 }))),
     h('button', { class: 'btn sm', text: drawn ? '⚄ Randomize curve' : 'Edit as drawn', onclick: () => { if (drawn) { const n = 4 + Math.floor(rnd() * 6), q = []; for (let k = 0; k < n; ++k) q.push({ x: k / (n - 1), y: Math.round((rnd() * 2 - 1) * 100) / 100, t: [0.4, 1, 1, 2.2][Math.floor(rnd() * 4)] }); S.curves[i] = fixPts(q); sendCurve(i); drawLfo(); } else { S.curves[i] = toDrawn(shapePts(Math.round(shape.v))); sendCurve(i); setParam(shape, 0); buildPage(); } } }));
   let drag = null;
@@ -1462,7 +1463,8 @@ function drawLfo() {
   g.beginPath(); for (let k = 0; k <= 400; ++k) { const x = k / 400, y = curveValue(pts, x); (k ? g.lineTo : g.moveTo).call(g, lx(x), ly(y)); }
   g.strokeStyle = CV.rain; g.lineWidth = 5; g.stroke();
   if (sh === 0) { pts.forEach((p) => { g.fillStyle = CV.raised; g.strokeStyle = CV.ink; g.lineWidth = 3; g.beginPath(); g.arc(lx(p.x), ly(p.y), 9, 0, 7); g.fill(); g.stroke(); });
-    for (let k = 1; k < pts.length; ++k) { const xm = (pts[k - 1].x + pts[k].x) / 2; g.fillStyle = CV.lock; g.fillRect(lx(xm) - 6, ly(curveValue(pts, xm)) - 6, 12, 12); } }
+    for (let k = 1; k < pts.length; ++k) { const xm = (pts[k - 1].x + pts[k].x) / 2; g.fillStyle = CV.lock; g.fillRect(lx(xm) - 6, ly(curveValue(pts, xm)) - 6,)PTHTML"
+R"PTHTML( 12, 12); } }
   const ph = (S.lfoPh || [])[i]; if (ph != null) { g.strokeStyle = CV.lock; g.lineWidth = 3; g.beginPath(); g.moveTo(lx(ph), LC.M); g.lineTo(lx(ph), LC.H - LC.M); g.stroke(); g.fillStyle = CV.lock; g.beginPath(); g.arc(lx(ph), ly(curveValue(pts, ph)), 10, 0, 7); g.fill(); }
 }
 // ----- Snapshots (Gullay's): each keeps the knobs and its own pattern
@@ -1475,18 +1477,17 @@ function buildSnap(pg) {
   const updBtn = h('button', { class: 'btn sm', text: 'Update', title: 'Store the knobs and the pattern into the snapshot that is loaded' });
   updBtn.onclick = () => { const k = S.snap.loaded; if (k >= 0) { post('snap store ' + (k + 1)); toast('Snapshot ' + (k + 1) + ' updated: knobs and pattern'); } };
   const freeSlot = () => { for (let k = 0; k < 8; ++k) if (!S.snap.valid[k]) return k + 1; return 0; };
-  const slots = h('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:5px' }), sb = [], thumbs = [];
+  const slots = h('div', { style: 'flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px' }), sb = [], thumbs = [];
   for (let k = 1; k <= 8; ++k) {
     const cv = h('canvas', { width: 120, height: 48 }), b = h('button', { class: 'sslot' }, h('span', { text: 'S' + k }), cv);
-    b.onclick = () => { if (!S.snap.valid[k - 1]) { post('snap store ' + k); toast('Snapshot ' + k + ': the knobs and this pattern'); } else { post('snap recall ' + k); toast('Snapshot ' + k + ' is back: knobs and )PTHTML"
-R"PTHTML(pattern. Turn them, then Update'); } };
+    b.onclick = () => { if (!S.snap.valid[k - 1]) { post('snap store ' + k); toast('Snapshot ' + k + ': the knobs and this pattern'); } else { post('snap recall ' + k); toast('Snapshot ' + k + ' is back: knobs and pattern. Turn them, then Update'); } };
     b.oncontextmenu = (e) => { e.preventDefault(); const full = !!S.snap.valid[k - 1];
       openMenu(e.clientX, e.clientY, [{ label: 'Load (knobs and pattern)', disabled: !full, fn: () => post('snap recall ' + k) }, { label: full ? 'Overwrite with the knobs and pattern' : 'Store the knobs and pattern', fn: () => post('snap store ' + k) },
         { label: 'Clear', disabled: !full, fn: () => { post('snap clear ' + k); for (let i = 1; i <= 16; ++i) if (Math.round(P('Snap Step ' + i).v) === k) setParam(P('Snap Step ' + i), 0); } }]); };
     b.onmouseenter = () => hint('Snapshot ' + k + ': click an empty slot to store the knobs and the pattern playing; click a full one to load it. Right-click for more.'); b.onmouseleave = () => hint();
     sb.push(b); thumbs.push(cv); slots.append(b);
   }
-  const len = P('Snap Seq Length'), steps = h('div', { style: 'display:grid;grid-template-columns:repeat(16,1fr);gap:4px' }), cells = [];
+  const len = P('Snap Seq Length'), steps = h('div', { style: 'flex:1;min-height:0;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));align-items:center;gap:5px' }), cells = [];
   const stepMenu = (c, i, x, y) => { const p = P('Snap Step ' + i), v = Math.round(p.v), items = [{ head: 'STEP ' + i }];
     for (let k = 1; k <= 8; ++k) if (S.snap.valid[k - 1]) items.push({ label: (v === k ? '✓ ' : '   ') + 'Snapshot ' + k, fn: () => { setParam(p, k); if (i > Math.round(len.v)) setParam(len, i); } });
     items.push({ label: (v === 0 ? '✓ ' : '   ') + '– Blank', fn: () => setParam(p, 0) }, '-', { label: 'New snapshot from the knobs here', fn: () => { const k = freeSlot(); if (!k) { toast('All 8 snapshots are full'); return; } post('snap store ' + k); setParam(p, k); if (i > Math.round(len.v)) setParam(len, i); } });
@@ -1505,11 +1506,11 @@ R"PTHTML(pattern. Turn them, then Update'); } };
   const used = () => { const u = []; S.snap.valid.forEach((x, k) => { if (x) u.push(k + 1); }); return u; };
   const fill = (kind) => { const L = Math.round(len.v), u = used(); if (!u.length && kind !== 'clear') { toast('Store a snapshot first'); return; }
     for (let i = 0; i < 16; ++i) { let v = 0; if (i < L && kind !== 'clear') v = kind === 'order' ? u[i % u.length] : (Math.random() < 0.2 ? 0 : u[Math.floor(Math.random() * u.length)]); setParam(P('Snap Step ' + (i + 1)), v); } };
-  pg.append(cardT('SNAPSHOTS', [updBtn], 'flex:none;width:420px', h('div', { class: 'col', style: 'gap:0' }, big, sub), slots,
+  pg.append(cardT('SNAPSHOTS', [updBtn], 'flex:none;width:420px', h('div', { class: 'row', style: 'gap:8px;align-items:baseline' }, big, sub), slots,
       h('span', { class: 'hint', text: 'A snapshot is the whole sound: every knob and the pattern playing (its taps, pitches and locks). The sequence moves between melodies.' })),
-    cardT('SEQUENCE', [...diceBtns('snap')], 'flex:1', h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, toggle(P('Snap Seq On'), 'Run', 'Run: steps through the snapshots in time with the song.'),
-        labelled('STEP', dropdown(P('Snap Seq Rate'), 66, null, null, true)), labelled('STEPS', stepper(len)), labelled('ORDER', dropdown(P('Snap Seq Order'), 84, null, null, true)), knob(P('Snap Seq Glide'), 'Glide', null, 'Glide: knobs glide into the next snapshot over this share of a step; switches and patterns change on the step.', 30),
-        knob(P('Snap Seq Variation'), 'Variation', null, 'Variation: how much the steps’ chances count (0 %: every step plays).', 30), labelled('BLANK STEPS', seg(P('Snap Seq Blank Steps'), ['Hold last', 'Revert'], null, true))),
+    cardT('SEQUENCE', [...diceBtns('snap')], 'flex:1', h('div', { class: 'row', style: 'gap:8px;justify-content:space-between' }, toggle(P('Snap Seq On'), 'Run', 'Run: steps through the snapshots in time with the song.'),
+        labelled('STEP', dropdown(P('Snap Seq Rate'), 66, null, null, true)), labelled('STEPS', stepper(len)), labelled('ORDER', dropdown(P('Snap Seq Order'), 84, null, null, true)), knob(P('Snap Seq Glide'), 'Glide', null, 'Glide: knobs glide into the next snapshot over this share of a step; switches and patterns change on the step.', 38),
+        knob(P('Snap Seq Variation'), 'Variation', null, 'Variation: how much the steps’ chances count (0 %: every step plays).', 38), labelled('BLANK STEPS', seg(P('Snap Seq Blank Steps'), ['Hold last', 'Revert'], null, true))),
       steps, h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'FILL' }), h('button', { class: 'btn sm', text: 'In order', onclick: () => fill('order') }), h('button', { class: 'btn sm', text: 'Random', onclick: () => fill('random') }), h('button', { class: 'btn sm', text: 'Clear', onclick: () => fill('clear') }),
         h('span', { class: 'hint', text: 'Click a step for a snapshot or a blank (Steps grows to reach it); the bar under it is its chance (scroll on it).' }))));
   SNAPPAINT.push(() => { const run = P('Snap Seq On').v >= 0.5, sn = S.snap;
@@ -1551,19 +1552,19 @@ function pageSpectral(pg) {
 
 // ----- Time, MIDI and velocity
 function pageTime(pg) {
-  pg.append(cardT('TIME', [...diceBtns('time')], 'flex:none;width:300px', h('div', { class: 'row' }, toggle(P('Sync'), 'Sync to the song', 'Sync: the pattern follows the song’s tempo. Off: one cycle lasts Free Length (at 1x).'), labelled('SPEED', dropdown(P('Speed'), 70, 'Speed: the pattern at a fraction or a multiple of the tempo.', null, true))),
-      h('div', { class: 'row' }, knob(P('Free Length'), 'Free Length', null, 'Free Length: one cycle when Sync is off.', 34, 76)),
+  pg.append(cardT('TIME', [...diceBtns('time')], 'flex:none;width:300px', h('div', { class: 'row' }, toggle(P('Sync'), 'Sync to the song', 'Sync: the pattern follows the song’s tempo. Off: one cycle lasts Free Length (at 1x).'), labelled('SPEED', dropdown(P('Speed'), 70, 'Speed: the pattern at a fraction or a multipl)PTHTML"
+R"PTHTML(e of the tempo.', null, true))),
+      h('div', { class: 'row', style: 'flex:1;justify-content:center' }, knob(P('Free Length'), 'Free Length', null, 'Free Length: one cycle when Sync is off.', 62, 92)),
       h('span', { class: 'hint', text: 'Step (above the pattern) sets a step’s note value: 1/8 to 1/16 plays the same steps twice as fast.' })),
-    cardT('MIDI', [], 'flex:none;width:380px', h('div', { class: 'row', style: 'flex-wrap:wrap' }, labelled('TAPS TO RECORD', seg(P('Tap Count'), null, null, true)), labelled('QUANTIZE', dropdown(P('Record Quantize'), 72, null, null, true)), labelled('ROOT', stepper(P('MIDI Root'), 'Root: the key that means 0 semitones (60 = C3), and the scale’s root.'))),
-      h('div', { class: 'row' }, toggle(P('MIDI Transpose'), 'Keys transpose', 'Keys transpose: the last key you play transposes every tap (from Root).'), toggle(P('MIDI Record'), 'MIDI Record', 'MIDI Record: the first note starts the clock; the next notes become taps at their times, pitches and velocities.')),
+    cardT('MIDI', [], 'flex:none;width:392px', h('div', { class: 'row', style: 'justify-content:space-between;align-items:flex-start' }, labelled('TAPS TO RECORD', seg(P('Tap Count'), null, null, true)), labelled('QUANTIZE', dropdown(P('Record Quantize'), 72, null, null, true)), labelled('ROOT', stepper(P('MIDI Root'), 'Root: the key that means 0 semitones (60 = C3), and the scale’s root.'))),
+      h('div', { class: 'row', style: 'flex:1' }, toggle(P('MIDI Transpose'), 'Keys transpose', 'Keys transpose: the last key you play transposes every tap (from Root).'), toggle(P('MIDI Record'), 'MIDI Record', 'MIDI Record: the first note starts the clock; the next notes become taps at their times, pitches and velocities.')),
       h('span', { class: 'hint', text: 'MIDI Learn: right-click any control. Save the mappings as default from the same menu.' })),
     cardT('VELOCITY', [...diceBtns('velocity')], 'flex:1',
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, h('span', { class: 'lbl', text: 'ADDING TAPS' }), h('span', { class: 'hint', text: 'Click' }), seg(P('Click Velocity'), ['Height', 'Fixed'], 'Click: in the Level lane, the height of the click sets the new tap’s velocity (its Level).', true),
         h('span', { class: 'hint', text: 'TAP' }), seg(P('TAP Velocity'), ['Hold length', 'Fixed'], 'TAP: hold the pad longer for a harder hit.', true), h('span', { class: 'hint', text: 'MIDI Rec keeps each note’s velocity' })),
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'lbl', text: 'NOTES PLAYED IN' }),
-        knob(P('Velocity to Level'), 'to Level', 'var(--tap)', 'Soft notes, quieter echoes.'), knob(P('Velocity to Cutoff'), 'to Cutoff', 'var(--tap)', 'Soft notes, darker echoes (the filter).'), knob(P('Velocity to Drive'), 'to Drive', 'var(--tap)', 'Hard notes, more drive)PTHTML"
-R"PTHTML(.'),
-        knob(P('Velocity to Distance'), 'to Distance', 'var(--tap)', 'Soft notes sound further away (Space).', 34, 70), knob(P('Velocity to Feedback'), 'to Feedback', 'var(--tap)', 'Soft notes, fewer repeats.', 34, 70), labelled('CURVE', seg(P('Velocity Curve'), null, null, true))),
+      h('div', { class: 'row', style: 'justify-content:space-between;flex:1' }, h('span', { class: 'lbl', style: 'width:62px', text: 'NOTES PLAYED IN' }),
+        knob(P('Velocity to Level'), 'to Level', 'var(--tap)', 'Soft notes, quieter echoes.', 46, 64), knob(P('Velocity to Cutoff'), 'to Cutoff', 'var(--tap)', 'Soft notes, darker echoes (the filter).', 46, 64), knob(P('Velocity to Drive'), 'to Drive', 'var(--tap)', 'Hard notes, more drive.', 46, 64),
+        knob(P('Velocity to Distance'), 'to Distance', 'var(--tap)', 'Soft notes sound further away (Space).', 46, 70), knob(P('Velocity to Feedback'), 'to Feedback', 'var(--tap)', 'Soft notes, fewer repeats.', 46, 72), labelled('CURVE', seg(P('Velocity Curve'), null, null, true))),
       h('span', { class: 'hint', text: 'With Keys transpose on, the note that sets the pitch also sets how hard the echoes hit. Velocity is a mod source too.' })));
 }
 
@@ -1606,9 +1607,9 @@ function buildHead() {
   const wb = $('weatherBox'); wb.innerHTML = '';
   const wm = h('button', { class: 'btn sm', text: '▾', title: 'The Weather page: what it moves, roll, drift' }); wm.onclick = () => { S.tab = 'weather'; buildTabs(); buildPage(); };
   { const wk = knob(P('Weather'), 'Weather', 'var(--rain)', 'Weather: one knob from a clear sky to a hurricane; it moves several settings at once (▾ for which, and how far).', 26, 44); const kl = wk.querySelector('.kl'); if (kl) kl.style.display = 'none';
-    const pic = h('canvas', { class: 'wx', width: 120, height: 72, style: 'width:60px;height:36px;border-radius:7px;border:1px solid var(--line);cursor:pointer', title: 'The Weather page' }); pic.onclick = () => wm.onclick();
-    const nm = h('span', { class: 'hint', style: 'font-size:10px;width:62px;text-align:center;white-space:nowrap;overflow:hidden' }); const paintNm = () => (nm.textContent = wxStage(wxNow())); bind(P('Weather'), paintNm); S.wxHeadName = paintNm;
-    wb.style.alignItems = 'center'; wb.append(h('div', { class: 'col', style: 'gap:1px;align-items:center' }, pic, nm), wk); }
+    const pic = h('canvas', { class: 'wx', width: 120, height: 60, style: 'width:60px;height:30px;border-radius:7px;border:1px solid var(--line);cursor:pointer', title: 'The Weather page' }); pic.onclick = () => wm.onclick();
+    const nm = h('span', { class: 'hint', style: 'font-size:10px;line-height:12px;width:62px;text-align:center;white-space:nowrap;overflow:hidden' }); const paintNm = () => (nm.textContent = wxStage(wxNow())); bind(P('Weather'), paintNm); S.wxHeadName = paintNm;
+    wb.style.alignItems = 'center'; wb.append(h('div', { class: 'col', style: 'gap:0;align-items:center' }, pic, nm), wk); }
   const fz = P('Freeze Memory'), fb = $('freezeBtn');
   fb.onpointerdown = (e) => { if (e.button !== 0) return; if (S.frzHold) setParam(fz, 1); else setParam(fz, fz.v >= 0.5 ? 0 : 1); };
   fb.onpointerup = fb.onpointerleave = () => { if (S.frzHold && fz.v >= 0.5) setParam(fz, 0); };
@@ -1638,7 +1639,8 @@ function buildOptions() {
     h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'OVERSAMPLING' }), h('div', { class: 'sp' }), seg(os, ['Off', '2x', '4x'], 'Oversampling: Drive (on every tap) and Tape run 2x or 4x inside: less aliasing, more CPU.')),
     h('span', { class: 'hint', style: 'font-size:10.5px', text: 'Drive and Tape run 2x or 4x inside: less aliasing, more CPU' }), sep(),
     h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'NOTE NAMES' }), h('div', { class: 'sp' }), segB(['Sharps C♯', 'Flats D♭'], o[0], (i) => setOpts([i, o[1], o[2]]))),
-    h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'NOTES SHOW AS' }), h('div', { class: 'sp' }), segB(['Names', 'Semitones ±st'], S.names === false ? 1 : 0, (i) => { S.names = i === 0; refreshEditor(); showTap(); buildOptions(); })), sep(),
+    h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'NOTES SHOW AS' }), h('div', { class: 'sp' }), segB(['Names', 'Semitones ±st'], S.names === false ? 1 : 0, (i) => { S.name)PTHTML"
+R"PTHTML(s = i === 0; refreshEditor(); showTap(); buildOptions(); })), sep(),
     h('div', { class: 'row' }, h('span', { class: 'lbl', text: 'SKIN' }), h('div', { class: 'sp' }), h('span', { style: 'font-weight:700', text: SKINS[o[1]][0] })),
     h('div', { class: 'row', style: 'gap:4px' }, h('span', { class: 'hint', text: 'Mode' }), segB(['Light', 'Dark', 'Follow the system'], o[2], (i) => setOpts([o[0], o[1], i]))));
   const dark = o[2] === 1 || (o[2] === 2 && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
@@ -1656,8 +1658,7 @@ function resetItems() {
   return [{ head: 'RESET' }, rs('Everything', () => post('preset init')), rs('Knobs only', allKnobs), '-', rs('New Sleet, Ice, Hail and Snow', () => post('forecast new')), rs('Tap locks', locks), '-',
     rs('Mod routes', () => resetGroup('mod')), rs('Snapshots', snaps), rs('Droplet', () => resetGroup('droplet')), rs('Space', () => resetGroup('space')), rs('Follower and Duck', () => resetGroup('follower')), rs('Weather', () => resetGroup('weather'))];
 }
-const WNAMES = ['Feedbac)PTHTML"
-R"PTHTML(k', 'Droplet', 'Chance spread', 'Taps spread', 'Grit Mix', 'Room', 'Cutoff', 'Detune', 'Tape drive'];
+const WNAMES = ['Feedback', 'Droplet', 'Chance spread', 'Taps spread', 'Grit Mix', 'Room', 'Cutoff', 'Detune', 'Tape drive'];
 function weatherPop(anchor) {
   const box = h('div', { class: 'col', style: 'gap:7px;width:380px' });
   const draw = () => {
@@ -1741,7 +1742,8 @@ function drawEditor() {
     g.strokeStyle = bar ? CV.faint : beat ? CV.line : CV.line; g.lineWidth = bar ? 2 : 1.4;
     g.beginPath(); g.moveTo(x, ED.lvlTop); g.lineTo(x, ED.lvlTop + ED.lvlH); g.moveTo(x, ED.pTop); g.lineTo(x, ED.pTop + ED.pH); g.stroke();
   }
-  g.font = 'italic 600 19px -apple-system,Segoe UI,sans-serif'; g.fillStyle = CV.dim; g.textAlign = 'right';
+  )PTHTML"
+R"PTHTML(g.font = 'italic 600 19px -apple-system,Segoe UI,sans-serif'; g.fillStyle = CV.dim; g.textAlign = 'right';
   g.fillText('Level', ED.L - 12, ED.lvlTop + 20); g.fillText('Pitch', ED.L - 12, ED.pTop - 6);
   g.font = '600 16px -apple-system,Segoe UI,sans-serif';
   for (const st of [24, 12, 0, -12, -24]) { const y = yPitch(st); g.strokeStyle = st === 0 ? CV.faint : CV.line; g.lineWidth = st === 0 ? 2 : 1.2; g.beginPath(); g.moveTo(ED.L, y); g.lineTo(W - ED.R, y); g.stroke(); g.fillStyle = CV.dim; g.fillText(S.names ? noteName(root + st) : (st > 0 ? '+' : '') + st, ED.L - 12, y + 6); }
@@ -1759,8 +1761,7 @@ function drawEditor() {
     g.strokeStyle = col; g.globalAlpha = on ? 0.6 : 0.4; g.lineWidth = 3; g.beginPath(); g.moveTo(x, ED.lvlTop + ED.lvlH); g.lineTo(x, y); g.stroke(); g.globalAlpha = 1;
     drawDropShape(g, x, y, sel ? 12 : 10, col, sel);
     if (nl) { g.fillStyle = CV.lock; g.fillRect(x + 9, y - 24, 10, 10); }
-    if (a > 0.01 && on) { g.strokeStyle = col; g.globalAlpha = Math.min(0.8, a * 2); g.lineWidth = 2; const rr = 12 + 24 * Math.min(1, a * 3); g.beginPath(); g.ellipse(x, ED.lvlTop + ED.lvlH - 5, rr, rr * 0.28, 0, 0, Math.PI )PTHTML"
-R"PTHTML(* 2); g.stroke(); g.globalAlpha = 1; }
+    if (a > 0.01 && on) { g.strokeStyle = col; g.globalAlpha = Math.min(0.8, a * 2); g.lineWidth = 2; const rr = 12 + 24 * Math.min(1, a * 3); g.beginPath(); g.ellipse(x, ED.lvlTop + ED.lvlH - 5, rr, rr * 0.28, 0, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1; }
     const st = t[3] + t[4] / 100, py = yPitch(st);
     g.strokeStyle = col; g.globalAlpha = 0.35; g.lineWidth = 2; g.beginPath(); g.moveTo(x, yPitch(0)); g.lineTo(x, py); g.stroke(); g.globalAlpha = 1;
     g.fillStyle = sel ? CV.ink : col; g.beginPath(); g.arc(x, py, sel ? 9 : 7.5, 0, Math.PI * 2); g.fill();
@@ -1860,7 +1861,8 @@ function edInit() {
   };
   cv.onmousemove = (e) => { const [x, y] = edPoint(e); const pitch = y >= ED.pTop - 8;
     hint(pitch ? (S.draw === 'pencil' ? 'Draw: drag across the lane; every tap you cross takes the note under the pencil (on the scale).' : S.draw === 'line' ? 'Line: drag a straight run; the taps under it take its notes.' : 'Click in a tap’s column: its dot jumps there. Drag: up or down the scale. Scroll on a dot: one scale step (shift: an octave). Double-click: the note palette.')
-      : (hitTap(x, y) >= 0 ? 'Drag a drop up or down for its level; alt-drag to move it in time (shift: off the grid). Double-click deletes it. Right-click for more.' : 'Click a step to add a tap there; how high you click is its velocity. The pale shape behind is the sound of the last cycle.')); };
+      : (hitTap(x, y) >= 0 ? 'Drag a drop up or down for its level; alt-drag to move it in time (shift: off the grid). Double-c)PTHTML"
+R"PTHTML(lick deletes it. Right-click for more.' : 'Click a step to add a tap there; how high you click is its velocity. The pale shape behind is the sound of the last cycle.')); };
   cv.onmouseleave = () => hint();
   const setLen = (v) => { const p = curPat(); p.len = v; p.taps = p.taps.filter((t) => t[1] <= v + 1e-6); S.sel = -1; refreshEditor(); sendPat(); };
   const setGrid = (v, l) => { const p = curPat(), k = p.grid / v; if (Math.abs(k - 1) < 1e-6) return;
@@ -1875,8 +1877,7 @@ function edInit() {
     { label: 'Rhythm', small: 'new steps, same notes', fn: () => { remember(); rollPattern({ Rhythm: 1 }, S.wild); } }, { label: 'Melody', small: 'new notes, in the scale', fn: () => { remember(); rollPattern({ Melody: 1 }, S.wild); } },
     { label: 'Levels', fn: () => { remember(); rollPattern({ Levels: 1 }, S.wild); } }, { label: 'Places (Space)', fn: () => { remember(); rollPattern({ Space: 1 }, S.wild); } }, { label: 'A few locks', fn: () => { remember(); rollPattern({ Locks: 1 }, S.wild); } },
     { label: 'Everything in the pattern', fn: () => { remember(); rollPattern({ Rhythm: 1, Melody: 1, Levels: 1, Space: 1 }, S.wild); } },
-)PTHTML"
-R"PTHTML(    '-', { head: 'COPY ' + FC_NAMES[S.slotEdit].toUpperCase() + ' TO' }, ...[0, 1, 2, 3, 4].filter((k) => k !== S.slotEdit).map((k) => ({ label: FC_NAMES[k], fn: () => { post('copy ' + S.slotEdit + ' ' + k); toast('Copied to ' + FC_NAMES[k]); } })),
+    '-', { head: 'COPY ' + FC_NAMES[S.slotEdit].toUpperCase() + ' TO' }, ...[0, 1, 2, 3, 4].filter((k) => k !== S.slotEdit).map((k) => ({ label: FC_NAMES[k], fn: () => { post('copy ' + S.slotEdit + ' ' + k); toast('Copied to ' + FC_NAMES[k]); } })),
     '-', { label: 'Clear this pattern', fn: () => { remember(); curPat().taps = []; S.sel = -1; refreshEditor(); sendPat(); } }, { label: 'Undo   ⌘Z', fn: undo }, { label: 'Redo   ⇧⌘Z', fn: redo }]);
   $('keyBtn').onclick = () => { const items = [{ head: 'SCALE' }]; P('Scale').labels.forEach((l, i) => items.push({ label: (scaleNow() === i ? '✓ ' : '   ') + l, fn: () => setParam(P('Scale'), i) }));
     items.push('-', { head: 'ROOT (0 SEMITONES)' }); [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].forEach((pc) => { const n = 60 + ((pc - 0 + 12) % 12); items.push({ label: (rootNow() % 12 === pc ? '✓ ' : '   ') + NN[pc], fn: () => setParam(P('MIDI Root'), n) }); });
@@ -1958,7 +1959,8 @@ function tapPadInit() {
     if (!times.length) return; const held = performance.now() - down, fixed = P('TAP Velocity') && Math.round(P('TAP Velocity').v) === 1;
     vels.push(fixed ? 0.85 : Math.max(0.25, Math.min(1, 0.25 + held / 280))); const n = times.length - 1;
     if (n >= need()) { clearTimeout(timer); post('taps ' + times.slice(1).map((x, i) => Math.round(x - times[0]) + ':' + vels[i + 1].toFixed(2)).join(' ')); reset('Tapped into ' + FC_NAMES[S.slotEdit] + '.'); } };
-  pad.onmouseenter = () => hint('TAP: the first tap starts the clock, the next ones become taps. Hold a tap longer for a harder hit (its velocity).'); pad.onmouseleave = () => hint();
+  pad.onmouseenter = () => hint('TAP: the first tap starts the c)PTHTML"
+R"PTHTML(lock, the next ones become taps. Hold a tap longer for a harder hit (its velocity).'); pad.onmouseleave = () => hint();
   bind(P('Tap Count'), () => reset());
   const rb = $('recBtn'), rp = P('MIDI Record');
   rb.onclick = () => setParam(rp, rp.v >= 0.5 ? 0 : 1);
@@ -1987,8 +1989,7 @@ function relatedKeys() { // from the key now: [root pc, scale name, how]
 function rollRelated() {
   const c = relatedKeys(); if (!c.length) return toast('Pick at least one kind of related key');
   if (!S.homeKey) S.homeKey = [((rootNow() % 12) + 12) % 12, P('Scale').labels[scaleNow()]];
-  const [r, sc, how])PTHTML"
-R"PTHTML( = c[Math.floor(rnd() * c.length)]; remember(); applyKey(r, sc); toast(how + ': ' + NN[r] + ' ' + sc);
+  const [r, sc, how] = c[Math.floor(rnd() * c.length)]; remember(); applyKey(r, sc); toast(how + ': ' + NN[r] + ' ' + sc);
 }
 function followPop(anchor) {
   const box = h('div', { class: 'col', style: 'gap:7px;width:390px' }), f = S.follow || {};
@@ -2042,7 +2043,7 @@ function followTick() { // each update: stop listening after its bars; keep foll
 function keyLabel() { const b = $('keyBtn'); if (b) b.textContent = pcName(rootNow()) + ' · ' + (P('Scale').labels[scaleNow()] || 'Off') + ' ▾'; }
 
 // ----- the plugin talks
-const zoomFit = () => { const s = Math.min(window.innerWidth / 1280, window.innerHeight / 940); $('app').style.transform = 'scale(' + s + ')'; };
+const zoomFit = () => { const s = Math.min(window.innerWidth / 1280, window.innerHeight / 940); S.zoom = s; $('app').style.transform = 'translate(' + Math.max(0, (window.innerWidth - 1280 * s) / 2) + 'px,' + Math.max(0, (window.innerHeight - 940 * s) / 2) + 'px) scale(' + s + ')'; };
 window.addEventListener('resize', zoomFit);
 function takePats(raw) { // the plugin's taps: locks arrive as [[index, value], ...]; kept here as {index: value}; then Behind
   S.pats = raw.map((p) => ({ len: p.len, grid: p.grid, taps: p.taps.map((t) => { const o = t.slice(0, 16); while (o.length < 16) o.push(0); const l = {}; (t[16] || []).forEach(([k, v]) => (l[k] = v)); o.push(l); o.push(t[17] ? 1 : 0); o.push(t[18] || 1, t[19] || 0, t[20] != null ? t[20] : 0.3, t[21] ? 1 : 0, t[22] || 0, t[23] || 0, t[24] || 0, t[25] != null ? t[25] : 0.3, t[26] != null ? t[26] : 0.5); return o; }) }));
@@ -2076,7 +2077,8 @@ window.tc = {
     if (u.play != null) S.playing = u.play; // what plays this pass (the roll)
     [...document.querySelectorAll('#slots .slot')].forEach((b) => b.classList.toggle('playing', +b.dataset.k === S.playing));
     if (u.rec) showRec(u.rec);
-    if (u.snap) { const o = S.snap, n = u.snap; if (o.pos !== n.pos || o.cur !== n.cur || o.loaded !== n.loaded || o.valid.join() !== n.valid.join()) { S.snap = n; SNAPPAINT.forEach((f) => f()); } }
+    if (u.snap) { const o = S.snap, n = u.snap; if (o.pos !== n.pos || o.cur !== n.)PTHTML"
+R"PTHTML(cur || o.loaded !== n.loaded || o.valid.join() !== n.valid.join()) { S.snap = n; SNAPPAINT.forEach((f) => f()); } }
     if (u.learned) { S.learned = u.learned; S.armed = u.learnArmed; KNOBS.forEach((f) => f()); if (S.armed >= 0) toast('MIDI Learn: move a control on your controller'); }
     if (u.bpm) $('bpmShow').textContent = Math.round(u.bpm * 10) / 10 + ' bpm';
     if (u.fol != null) { const lv = S.act.reduce((a, b) => Math.max(a, b), 0); FOL.fH.push(u.fol); FOL.inH.push(u.folIn != null ? u.folIn : lv); void lv; if (FOL.fH.length > 180) FOL.fH.shift(), FOL.inH.shift(); }

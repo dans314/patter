@@ -242,6 +242,19 @@ void *create(Bridge *b, int w, int h)
     return g;
 }
 
+bool screenRoom(int &w, int &h)
+{
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    const HWND front = GetForegroundWindow(); // the host's
+    if (!GetMonitorInfoW(MonitorFromWindow(front, MONITOR_DEFAULTTOPRIMARY), &mi))
+        return false;
+    const int title = GetSystemMetrics(SM_CYCAPTION) + 2 * GetSystemMetrics(SM_CYSIZEFRAME);
+    w = (int)(mi.rcWork.right - mi.rcWork.left) - 2 * GetSystemMetrics(SM_CXSIZEFRAME) - 8;
+    h = (int)(mi.rcWork.bottom - mi.rcWork.top) - title * 2; // the title bar, and a header some hosts add
+    return w > 0 && h > 0;
+}
+
 bool setParent(void *gui, void *parent)
 {
     auto *g = (WinGui *)gui;

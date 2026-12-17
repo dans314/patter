@@ -6,15 +6,19 @@ setTimeout(function(){
  function checkScope(tag){
   var out=[];
   document.querySelectorAll('body *').forEach(function(e){ if(!vis(e)||e.closest('#pop,#menu,#toast')) return; var r=e.getBoundingClientRect(); if((r.right>W+1||r.bottom>H+1||r.left<-1)&&!scroller(e,document.body)) out.push('outside window: '+name(e)); });
-  document.querySelectorAll('.card').forEach(function(c){ if(!vis(c)) return; var cr=c.getBoundingClientRect(); c.querySelectorAll('*').forEach(function(e){ if(!vis(e)||scroller(e,c)) return; var r=e.getBoundingClientRect(); if(r.right>cr.right+2||r.bottom>cr.bottom+2||r.left<cr.left-2||r.top<cr.top-2) out.push('outside its card: '+name(e)); }); });
+  document.querySelectorAll('.card,#head,#filterRow,#tabs,#foot').forEach(function(c){ if(!vis(c)) return; var cr=c.getBoundingClientRect(), cs=getComputedStyle(c); cr={left:cr.left+Math.min(6,parseFloat(cs.paddingLeft)),right:cr.right-Math.min(6,parseFloat(cs.paddingRight)),top:cr.top,bottom:cr.bottom-Math.min(4,parseFloat(cs.paddingBottom))}; // v0.5.0: the rows too, and inside the edge, not only up to it
+ c.querySelectorAll('*').forEach(function(e){ if(!vis(e)||scroller(e,c)) return; var r=e.getBoundingClientRect(); if(r.right>cr.right+2||r.bottom>cr.bottom+2||r.left<cr.left-2||r.top<cr.top-2) out.push('outside its card: '+name(e)); }); });
   document.querySelectorAll('button,.lbl,.hint,span,.kv').forEach(function(e){ if(!vis(e)||e.closest('#pop,#menu')) return; var o=getComputedStyle(e); if(e.children.length===0 && (e.scrollWidth>e.clientWidth+2) && /hidden|clip/.test(o.overflow+o.overflowX) && e.textContent.trim()) out.push('text cut off: '+name(e)); });
-  var ctl=[...document.querySelectorAll('button,.knob,.seg,input,select,canvas')].filter(function(e){return vis(e)&&!e.closest('#pop,#menu')&&!e.closest('.seg')||e.classList.contains('seg');});
+  var ctl=[...document.querySelectorAll('button,.knob>*,.seg,input,select,canvas')].filter(function(e){return vis(e)&&!e.closest('#pop,#menu')&&!e.closest('.seg')||e.classList.contains('seg');});
   for(var i=0;i<ctl.length;i++)for(var j=i+1;j<ctl.length;j++){ var a=ctl[i],b=ctl[j]; if(a.contains(b)||b.contains(a)) continue; var A=a.getBoundingClientRect(),B=b.getBoundingClientRect(); var ox=Math.min(A.right,B.right)-Math.max(A.left,B.left), oy=Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top); if(ox>3&&oy>3) out.push('overlap: '+name(a)+' / '+name(b)); }
   var seen={}; out.forEach(function(x){ if(!seen[x]){ seen[x]=1; R.push(tag+': '+x);} });
  }
- var tabs=['character','roll','resonator','space','weather','droplet','lfos','mod','follower','snap','time'];
+ var tabs=['character','roll','resonator','space','weather','droplet','lfos','mod','follower','snap','time','spectral'];
  selectTap(1);
- tabs.forEach(function(k){ S.tab=k; buildTabs(); buildPage(); checkScope(k); });
+ // v0.5.0: with a tap picked and without, as loaded, and with every setting at its top and bottom (the longest values)
+ function all(to){ Object.values(S.byName).forEach(function(p){ p.v=p[to]; p.t=''; fire(p.id); }); }
+ [['',null],[' (no tap)',null],[' (max)','max'],[' (min)','min']].forEach(function(q){ if(q[0]===' (no tap)'){ S.sel=-1; showTap(); } else selectTap(1); if(q[1]) all(q[1]);
+  tabs.forEach(function(k){ S.tab=k; buildTabs(); buildPage(); checkScope(k+q[0]); }); });
  // pop-ups
  var pops=[['options',function(){$('optBtn').click();}],['presets',function(){$('presetBtn').click();}],['count-in',function(){$('tapMore').click();}],['follow',function(){$('followBtn').click();}],['filter menu',function(){$('filterRow').querySelector('[data-pop]').click();}],['tap more',function(){var b=[...document.querySelectorAll('#tapCard button')].find(function(x){return x.textContent==='⋯'||x.textContent==='···';}); if(b) b.click();}]];
  S.tab='character'; buildTabs(); buildPage();
