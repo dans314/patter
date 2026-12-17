@@ -10,7 +10,8 @@ HERE="$(pwd)"
 command -v cmake >/dev/null 2>&1 || { echo "CMake is missing. Install it with: brew install cmake"; exit 1; }
 
 # Build on the internal disk: signing a bundle on an external drive can fail.
-WORK="$HOME/Library/Caches/PatterBuild"
+# Its own folder: PatterBuild also holds test-mac.sh's builds, tools and previous versions, which must not be picked up here.
+WORK="$HOME/Library/Caches/PatterBuild/mac-all"
 mkdir -p "$WORK"
 
 # The generator: Xcode if it is really there, else Ninja, else plain Makefiles.
@@ -29,13 +30,19 @@ fi
 echo "Building CLAP, VST3 and AU (a few minutes)..."
 cmake --build "$WORK" --config Release --parallel >"$WORK/build.log" 2>&1 || { grep -E "error" "$WORK/build.log" | head -30; echo "(the whole log: $WORK/build.log)"; exit 1; }
 
-OUT="$HERE/build/mac-all"
+OUT="$WORK/out" # signed, installed and zipped from here; copied to build/mac-all at the end
 rm -rf "$OUT"; mkdir -p "$OUT"
 for ext in clap vst3 component; do
-  find "$WORK" -maxdepth 4 -type d -name "Patter.$ext" -not -path "*/_deps/*" | head -1 | while read -r b; do cp -R "$b" "$OUT/"; done
+  find "$WORK" -maxdepth 4 -type d -name "Patter.$ext" -not -path "*/_deps/*" -not -path "$OUT/*" -not -path "$WORK/zip/*" | head -1 | while read -r b; do cp -R "$b" "$OUT/"; done
 done
-for b in "$OUT"/*; do codesign --force --deep --sign - "$b" >/dev/null 2>&1 || true; done
-[ -d "$OUT/Patter.clap" ] || { echo "No Patter.clap was made: see $WORK/build.log"; exit 1; }
+VER="$(sed -n 's/^project(Patter VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
+for ext in clap vst3 component; do # all three, this version, and properly signed, or nothing is installed
+  b="$OUT/Patter.$ext"
+  [ -d "$b" ] || { echo "No Patter.$ext was made: see $WORK/build.log"; exit 1; }
+  GOT="$(plutil -extract CFBundleShortVersionString raw "$b/Contents/Info.plist")"
+  [ "$GOT" = "$VER" ] || { echo "Patter.$ext is version $GOT, not $VER: nothing was installed."; exit 1; }
+  codesign --force --deep --sign - "$b" >/dev/null 2>&1 && codesign --verify --deep --strict "$b" || { echo "Signing Patter.$ext failed: nothing was installed."; exit 1; }
+done
 
 install_one() { # $1 bundle, $2 folder
   [ -d "$1" ] || return 0
@@ -47,13 +54,13 @@ install_one "$OUT/Patter.component" "$HOME/Library/Audio/Plug-Ins/Components"
 killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
 
 # The download for the website: the three plugins in one zip, in downloads/ (Push to GitHub uploads it)
-VER="$(sed -n 's/^project(Patter VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"
 ZIPDIR="$WORK/zip/Patter-v$VER-mac"
 rm -rf "$WORK/zip"; mkdir -p "$ZIPDIR" "$HERE/downloads"
 cp -R "$OUT"/Patter.* "$ZIPDIR/"
 cp docs/QUICKSTART.md "$ZIPDIR/Quick start.md"; cp LICENSE "$ZIPDIR/LICENSE.txt"; cp NOTICES.md "$ZIPDIR/"
 rm -f "$HERE/downloads/Patter-v$VER-mac.zip"
-(cd "$WORK/zip" && ditto -c -k --keepParent "Patter-v$VER-mac" "$HERE/downloads/Patter-v$VER-mac.zip")
+(cd "$WORK/zip" && ditto -c -k --norsrc --noextattr --keepParent "Patter-v$VER-mac" "$HERE/downloads/Patter-v$VER-mac.zip")
+rm -rf "$HERE/build/mac-all"; mkdir -p "$HERE/build"; cp -R "$OUT" "$HERE/build/mac-all"
 echo "The website's Mac download: downloads/Patter-v$VER-mac.zip"
 
 if [ -d "$OUT/Patter.component" ]; then

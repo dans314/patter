@@ -11,10 +11,11 @@ Get the zip from the website, https://dans314.github.io/patter/ (or `downloads/`
 
   ```sh
   cd ~/Downloads/Patter-v0.5.0-mac && \
-  mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3} && \
+  mkdir -p ~/Library/Audio/Plug-Ins/{CLAP,VST3,Components} && \
   cp -R Patter.clap ~/Library/Audio/Plug-Ins/CLAP/ && \
   cp -R Patter.vst3 ~/Library/Audio/Plug-Ins/VST3/ && \
-  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Patter.clap ~/Library/Audio/Plug-Ins/VST3/Patter.vst3
+  cp -R Patter.component ~/Library/Audio/Plug-Ins/Components/ && \
+  xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/Patter.clap ~/Library/Audio/Plug-Ins/VST3/Patter.vst3 ~/Library/Audio/Plug-Ins/Components/Patter.component
   ```
 
   If you unzipped it somewhere other than Downloads, change the first line to that folder.
