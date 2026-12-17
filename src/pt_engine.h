@@ -706,8 +706,11 @@ class Engine
         if (base >= bufFrom && ((base & mask) + SincBank::W) <= (int64_t)buf.size()) // no wrap, nothing cleared, inside the window: straight loop
         {
             const float *x = &buf[(size_t)(base & mask)];
+            float h[SincBank::W]; // the kernel between two table rows, several at a time; then the sum in its old order (the same bits)
             for (int k = 0; k < SincBank::W; ++k)
-                acc += (c[k] + f * dc[k]) * x[k];
+                h[k] = c[k] + f * dc[k];
+            for (int k = 0; k < SincBank::W; ++k)
+                acc += h[k] * x[k];
         }
         else
             for (int k = 0; k < SincBank::W; ++k)
@@ -1200,7 +1203,8 @@ class Engine
                     const double src = (double)T - d;
                     const double srcBeat = beatPos + (double)j * bps - d * bps;
                     // the gate: a window per pattern cycle, starting at the tap's step
-                    const int64_t win = (int64_t)std::floor(srcBeat / Lc);
+                    const double cyc = srcBeat / Lc;
+                    const int64_t win = (int64_t)std::floor(cyc);
                     bool fresh = false;
                     if (win != v.window)
                     {
@@ -1214,7 +1218,7 @@ class Engine
                         fresh = v.pass && !wasOpen; // the gate opens from silence: a new note, its attack whole
                         v.window = win;
                     }
-                    const double frac = srcBeat / Lc - (double)win;
+                    const double frac = cyc - (double)win;
                     const bool open = v.pass && (len >= 0.999 || frac < len);
                     v.gate += ((open ? 1.f : 0.f) - v.gate) * gateA;
                     // a seam when the delay jumps (tempo, a moved tap): the old head stays where it was and fades
@@ -1272,12 +1276,19 @@ class Engine
                             const double headroom = (double)written - 14.0 - curPos - (double)j * 0.0;
                             // v0.4.7: pitched up with a long Grain on a short tap, even a fresh grain lacks the room for a
                             // whole seam: the seam shortens to what fits (it used to start a new grain every sample: ~45x the CPU)
-                            const int fs = cg->ratio > 1.0 ? std::clamp((int)(((double)written - 14.0 - src - 96.0) / (cg->ratio - 1.0)), 64, fadeSeam) : fadeSeam;
-                            const bool tooClose = cg->ratio > 1.0 && headroom < (cg->ratio - 1.0) * fs + 96.0 && T - v.lastSeam > fs / 2;
+                            // (worked out only when it can matter: with room for the longest seam it is not too close)
+                            auto seamFits = [&] { return cg->ratio > 1.0 ? std::clamp((int)(((double)written - 14.0 - src - 96.0) / (cg->ratio - 1.0)), 64, fadeSeam) : fadeSeam; };
+                            bool tooClose = false;
+                            if (cg->ratio > 1.0 && headroom < (cg->ratio - 1.0) * fadeSeam + 96.0)
+                            {
+                                const int fs = seamFits();
+                                tooClose = headroom < (cg->ratio - 1.0) * fs + 96.0 && T - v.lastSeam > fs / 2;
+                            }
                             const bool spaced = T - v.lastSeam > fadeSeam + 8;
                             const bool afterAttack = T - v.lastAttack > (int64_t)(0.04 * sampleRate);
                             if (tooClose || (spaced && (ratioNew || (tickNew && afterAttack))))
                             {
+                                const int fs = seamFits();
                                 const double dl = alignSeam(curPos, cg->ratio, src, r, written, r > 1.0);
                                 startGrain(v, T, src + dl, false, r, fs, fs);
                             }
